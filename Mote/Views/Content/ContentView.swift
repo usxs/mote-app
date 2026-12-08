@@ -40,6 +40,7 @@ struct ContentView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 92)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(Theme.groupedBackground)
             .navigationTitle("content.title")
             .navigationBarTitleDisplayMode(.inline)
@@ -63,7 +64,8 @@ struct ContentView: View {
                 await model.reload(using: session.apiClient)
             }
             .task {
-                await model.loadIfNeeded(using: session.apiClient)            }
+                await model.loadIfNeeded(using: session.apiClient)
+            }
         }
     }
 

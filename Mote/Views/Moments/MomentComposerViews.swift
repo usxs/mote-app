@@ -260,6 +260,7 @@ struct MomentEditorView: View {
                 }
                 .padding(16)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(AppTheme.background)
             .navigationTitle("moment.editor.title")
             .navigationBarTitleDisplayMode(.inline)

@@ -53,6 +53,7 @@ struct MomentsView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 92)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(Theme.groupedBackground)
             .navigationTitle("moments.title")
             .navigationBarTitleDisplayMode(.inline)
@@ -220,11 +221,14 @@ private struct MomentCard: View {
                 Button {
                     onPreview(path)
                 } label: {
-                    AuthorizedAsyncImage(path: path, contentMode: .fill) {
-                        Theme.raisedFill
-                    }
-                    .frame(height: moment.images.count == 1 ? 170 : 92)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    Color.clear
+                        .frame(height: moment.images.count == 1 ? 170 : 92)
+                        .overlay {
+                            AuthorizedAsyncImage(path: path, contentMode: .fill) {
+                                Theme.raisedFill
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }

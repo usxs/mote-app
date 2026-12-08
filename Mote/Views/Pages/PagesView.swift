@@ -242,6 +242,7 @@ private struct PageEditorView: View {
                 }
                 .padding(16)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(Theme.groupedBackground)
             .navigationTitle(model.isNew ? "pages.new" : "pages.edit")
             .navigationBarTitleDisplayMode(.inline)

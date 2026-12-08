@@ -117,13 +117,6 @@ struct PostEditorView: View {
                     .disabled(model.isSaving || model.isLoading || model.isUploading)
                 }
             }
-            .toolbar {
-                if editor.isFocused {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        markdownToolbar
-                    }
-                }
-            }
             .toolbarBackground(AppTheme.background, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .task {
@@ -150,6 +143,11 @@ struct PostEditorView: View {
                 }
             }
             .photosPicker(isPresented: $showBodyPhotoPicker, selection: $bodyItem, matching: .images)
+            .confirmationDialog("editor.image.source", isPresented: $showImageSourceDialog, titleVisibility: .visible) {
+                Button("editor.image.album") { showBodyPhotoPicker = true }
+                Button("editor.image.library") { sheet = .bodyLibrary }
+                Button("common.cancel", role: .cancel) {}
+            }
             .onChange(of: coverItem) { _, item in
                 guard let item else { return }
                 Task { await importCover(item) }
@@ -502,8 +500,10 @@ struct PostEditorView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 32)
             } else {
-                MarkdownTextEditor(text: $model.content, controller: editor, isEditable: true)
-                    .frame(minHeight: 380)
+                MarkdownTextEditor(text: $model.content, controller: editor, isEditable: true) {
+                    showImageSourceDialog = true
+                }
+                .frame(minHeight: 380)
             }
         }
         .moteCard()
@@ -521,56 +521,6 @@ struct PostEditorView: View {
         } message: {
             Text("editor.locked.promptMessage")
         }
-    }
-
-    private var markdownToolbar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 13) {
-                toolbarButton("textformat.size", label: "H1") { editor.prefixCurrentLine(with: "# ") }
-                toolbarButton("textformat", label: "H2") { editor.prefixCurrentLine(with: "## ") }
-                toolbarButton("bold", label: "B") { editor.wrap(prefix: "**", suffix: "**", placeholder: String(localized: "editor.placeholder.bold")) }
-                toolbarButton("italic", label: "I") { editor.wrap(prefix: "*", suffix: "*", placeholder: String(localized: "editor.placeholder.italic")) }
-                toolbarButton("link", label: nil) { editor.wrap(prefix: "[", suffix: "]()", placeholder: String(localized: "editor.link.text")) }
-                Button {
-                    showImageSourceDialog = true
-                } label: {
-                    Image(systemName: "photo")
-                        .font(.system(size: 15, weight: .semibold))
-                }
-                .accessibilityLabel(Text("editor.toolbar.image"))
-                .confirmationDialog("editor.image.source", isPresented: $showImageSourceDialog, titleVisibility: .visible) {
-                    Button("editor.image.album") { showBodyPhotoPicker = true }
-                    Button("editor.image.library") { sheet = .bodyLibrary }
-                    Button("common.cancel", role: .cancel) {}
-                }
-                toolbarButton("chevron.left.forwardslash.chevron.right", label: nil) {
-                    editor.wrap(prefix: "`", suffix: "`", placeholder: String(localized: "editor.placeholder.code"))
-                }
-                toolbarButton("curlybraces", label: nil) {
-                    editor.wrap(prefix: "\n```\n", suffix: "\n```\n", placeholder: String(localized: "editor.placeholder.codeBlock"))
-                }
-                toolbarButton("text.quote", label: nil) { editor.prefixCurrentLine(with: "> ") }
-                toolbarButton("list.bullet", label: nil) { editor.prefixCurrentLine(with: "- ") }
-                toolbarButton("arrow.uturn.backward", label: nil) { editor.undo() }
-                toolbarButton("arrow.uturn.forward", label: nil) { editor.redo() }
-            }
-            .padding(.horizontal, 4)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func toolbarButton(_ systemName: String, label: String?, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            if let label {
-                Text(label)
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-            } else {
-                Image(systemName: systemName)
-                    .font(.system(size: 15, weight: .semibold))
-            }
-        }
-        .foregroundStyle(AppTheme.textPrimary)
-        .accessibilityLabel(Text(label ?? systemName))
     }
 
     private func propertyChip(icon: String, title: String, active: Bool) -> some View {
