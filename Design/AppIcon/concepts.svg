@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="840" viewBox="0 0 1600 840"><rect width="1600" height="840" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Mote iOS AppIcon 概念</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">后台青绿 · 纸白 · 微粒</text><rect x="60" y="150" width="474.667" height="630" rx="18" fill="#fff" stroke="#161616" stroke-width="2"/><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="430" cy="430" r="150" fill="#F7F3EA"/>
+  <circle cx="650" cy="500" r="104" fill="#F7F3EA" opacity="0.88"/>
+  <circle cx="470" cy="650" r="70" fill="#A7D9CF"/>
+</svg>
+</g><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="90" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="430" cy="430" r="150" fill="#F7F3EA"/>
+  <circle cx="650" cy="500" r="104" fill="#F7F3EA" opacity="0.88"/>
+  <circle cx="470" cy="650" r="70" fill="#A7D9CF"/>
+</svg>
+</g><text x="122" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="180" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="430" cy="430" r="150" fill="#F7F3EA"/>
+  <circle cx="650" cy="500" r="104" fill="#F7F3EA" opacity="0.88"/>
+  <circle cx="470" cy="650" r="70" fill="#A7D9CF"/>
+</svg>
+</g><text x="196" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="238" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="430" cy="430" r="150" fill="#F7F3EA"/>
+  <circle cx="650" cy="500" r="104" fill="#F7F3EA" opacity="0.88"/>
+  <circle cx="470" cy="650" r="70" fill="#A7D9CF"/>
+</svg>
+</g><text x="246" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · 星群</text><text x="90.0" y="664" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#161616" letter-spacing="1.5">RECOMMENDED</text><text x="90.0" y="698" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">三颗粒子组成 Mote 的星群，直接呼应应用内标志。</text><rect x="562.667" y="150" width="474.667" height="630" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="512" cy="512" r="300" fill="none" stroke="#F7F3EA" stroke-width="8" opacity="0.26"/>
+  <circle cx="460" cy="450" r="145" fill="#F7F3EA"/>
+  <circle cx="640" cy="555" r="90" fill="#A7D9CF"/>
+  <circle cx="395" cy="615" r="55" fill="#F7F3EA" opacity="0.78"/>
+</svg>
+</g><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="592.667" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="512" cy="512" r="300" fill="none" stroke="#F7F3EA" stroke-width="8" opacity="0.26"/>
+  <circle cx="460" cy="450" r="145" fill="#F7F3EA"/>
+  <circle cx="640" cy="555" r="90" fill="#A7D9CF"/>
+  <circle cx="395" cy="615" r="55" fill="#F7F3EA" opacity="0.78"/>
+</svg>
+</g><text x="624.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="682.667" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="512" cy="512" r="300" fill="none" stroke="#F7F3EA" stroke-width="8" opacity="0.26"/>
+  <circle cx="460" cy="450" r="145" fill="#F7F3EA"/>
+  <circle cx="640" cy="555" r="90" fill="#A7D9CF"/>
+  <circle cx="395" cy="615" r="55" fill="#F7F3EA" opacity="0.78"/>
+</svg>
+</g><text x="698.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="740.667" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="512" cy="512" r="300" fill="none" stroke="#F7F3EA" stroke-width="8" opacity="0.26"/>
+  <circle cx="460" cy="450" r="145" fill="#F7F3EA"/>
+  <circle cx="640" cy="555" r="90" fill="#A7D9CF"/>
+  <circle cx="395" cy="615" r="55" fill="#F7F3EA" opacity="0.78"/>
+</svg>
+</g><text x="748.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · 轨道</text><text x="592.6666666666667" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">一颗主粒子沿轨道运行，强调自托管与独立。</text><rect x="1065.33" y="150" width="474.667" height="630" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="460" cy="460" r="200" fill="#F7F3EA"/>
+  <circle cx="650" cy="620" r="76" fill="#A7D9CF"/>
+</svg>
+</g><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="1095.33" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="460" cy="460" r="200" fill="#F7F3EA"/>
+  <circle cx="650" cy="620" r="76" fill="#A7D9CF"/>
+</svg>
+</g><text x="1127.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="1185.33" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="460" cy="460" r="200" fill="#F7F3EA"/>
+  <circle cx="650" cy="620" r="76" fill="#A7D9CF"/>
+</svg>
+</g><text x="1201.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" x="1243.33" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <rect width="1024" height="1024" fill="#0F766E"/>
+  <circle cx="460" cy="460" r="200" fill="#F7F3EA"/>
+  <circle cx="650" cy="620" r="76" fill="#A7D9CF"/>
+</svg>
+</g><text x="1251.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · 微光</text><text x="1095.3333333333335" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">一大一小两颗微粒，最简的 Mote 印记。</text></svg>
