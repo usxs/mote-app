@@ -159,4 +159,4 @@ xcodebuild -project Mote.xcodeproj \
 
 ## License
 
-MIT © 2026 usxs
+MIT © 2026 StarSpace
