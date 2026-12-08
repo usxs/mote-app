@@ -3,93 +3,299 @@ import UIKit
 
 @MainActor
 final class MarkdownEditorController: ObservableObject {
-    weak var textView: UITextView?
-    var textBinding: Binding<String>?
+    @Published private(set) var isFocused = false
+
+    var insertText: ((String) -> Void)?
+    var wrapText: ((String, String, String) -> Void)?
+    var prefixLine: ((String) -> Void)?
+    var undoAction: (() -> Void)?
+    var redoAction: (() -> Void)?
+    var insertImageAction: ((String) -> Void)?
+
+    func setFocused(_ focused: Bool) {
+        guard isFocused != focused else { return }
+        isFocused = focused
+    }
 
     func insert(_ text: String) {
-        guard let textView else { return }
-        let range = textView.selectedRange
-        let nsText = textView.text as NSString
-        let replacement = nsText.replacingCharacters(in: range, with: text)
-        textView.text = replacement
-        let caret = range.location + (text as NSString).length
-        textView.selectedRange = NSRange(location: caret, length: 0)
-        commitChange()
+        insertText?(text)
     }
 
     func wrap(prefix: String, suffix: String, placeholder: String) {
-        guard let textView else { return }
-        let range = textView.selectedRange
-        let nsText = textView.text as NSString
-        let selected = nsText.substring(with: range)
-        let body = selected.isEmpty ? placeholder : selected
-        let replacement = prefix + body + suffix
-        textView.text = nsText.replacingCharacters(in: range, with: replacement)
-        let bodyStart = range.location + (prefix as NSString).length
-        textView.selectedRange = NSRange(location: bodyStart, length: (body as NSString).length)
-        commitChange()
+        wrapText?(prefix, suffix, placeholder)
     }
 
     func prefixCurrentLine(with marker: String) {
-        guard let textView else { return }
-        let nsText = textView.text as NSString
-        let cursor = min(textView.selectedRange.location, nsText.length)
-        let lineRange = nsText.lineRange(for: NSRange(location: cursor, length: 0))
-        let line = nsText.substring(with: lineRange)
-        let hasPrefix = line.hasPrefix(marker)
-
-        if hasPrefix {
-            let removal = NSRange(location: lineRange.location, length: (marker as NSString).length)
-            textView.text = nsText.replacingCharacters(in: removal, with: "")
-            textView.selectedRange = NSRange(
-                location: max(lineRange.location, cursor - (marker as NSString).length),
-                length: 0
-            )
-        } else {
-            textView.text = nsText.replacingCharacters(in: NSRange(location: lineRange.location, length: 0), with: marker)
-            textView.selectedRange = NSRange(location: cursor + (marker as NSString).length, length: 0)
-        }
-        commitChange()
+        prefixLine?(marker)
     }
 
     func insertImage(path: String) {
-        wrap(prefix: "\n\n![", suffix: "](\(path))\n\n", placeholder: String(localized: "editor.image.alt"))
+        insertImageAction?(path)
     }
 
     func undo() {
-        textView?.undoManager?.undo()
-        commitChange()
+        undoAction?()
     }
 
     func redo() {
-        textView?.undoManager?.redo()
-        commitChange()
-    }
-
-    private func commitChange() {
-        guard let textView else { return }
-        textBinding?.wrappedValue = textView.text
-        textView.becomeFirstResponder()
+        redoAction?()
     }
 }
 
-struct MarkdownTextEditor: UIViewRepresentable {
+struct MarkdownTextEditor: View {
     @Binding var text: String
     let controller: MarkdownEditorController
     let isEditable: Bool
     let onImageAction: () -> Void
 
-    init(
-        text: Binding<String>,
-        controller: MarkdownEditorController,
-        isEditable: Bool,
-        onImageAction: @escaping () -> Void = {}
-    ) {
-        _text = text
-        self.controller = controller
-        self.isEditable = isEditable
-        self.onImageAction = onImageAction
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            ModernMarkdownTextEditor(
+                text: $text,
+                controller: controller,
+                isEditable: isEditable,
+                onImageAction: onImageAction
+            )
+        } else {
+            LegacyMarkdownTextEditor(
+                text: $text,
+                controller: controller,
+                isEditable: isEditable,
+                onImageAction: onImageAction
+            )
+        }
     }
+}
+
+private struct MarkdownToolbar: View {
+    @ObservedObject var controller: MarkdownEditorController
+    let onImageAction: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            button("H1") { controller.prefixCurrentLine(with: "# ") }
+            button("H2") { controller.prefixCurrentLine(with: "## ") }
+            button("B") {
+                controller.wrap(prefix: "**", suffix: "**", placeholder: String(localized: "editor.placeholder.bold"))
+            }
+            button("I") {
+                controller.wrap(prefix: "*", suffix: "*", placeholder: String(localized: "editor.placeholder.italic"))
+            }
+            systemButton("link") {
+                controller.wrap(prefix: "[", suffix: "]()", placeholder: String(localized: "editor.link.text"))
+            }
+            systemButton("photo") {
+                onImageAction()
+            }
+            systemButton("text.quote") { controller.prefixCurrentLine(with: "> ") }
+            systemButton("list.bullet") { controller.prefixCurrentLine(with: "- ") }
+            Menu {
+                Button {
+                    controller.wrap(prefix: "`", suffix: "`", placeholder: String(localized: "editor.placeholder.code"))
+                } label: {
+                    Label("editor.toolbar.code", systemImage: "chevron.left.forwardslash.chevron.right")
+                }
+                Button {
+                    controller.wrap(prefix: "\n```\n", suffix: "\n```\n", placeholder: String(localized: "editor.placeholder.codeBlock"))
+                } label: {
+                    Label("editor.toolbar.codeBlock", systemImage: "curlybraces")
+                }
+                Divider()
+                Button {
+                    controller.undo()
+                } label: {
+                    Label("editor.toolbar.undo", systemImage: "arrow.uturn.backward")
+                }
+                Button {
+                    controller.redo()
+                } label: {
+                    Label("editor.toolbar.redo", systemImage: "arrow.uturn.forward")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+            }
+            .accessibilityLabel(Text("editor.toolbar.more"))
+        }
+    }
+
+    private func button(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+        }
+        .foregroundStyle(AppTheme.textPrimary)
+    }
+
+    private func systemButton(_ systemName: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 14, weight: .semibold))
+        }
+        .foregroundStyle(AppTheme.textPrimary)
+    }
+}
+
+@available(iOS 18.0, *)
+private struct ModernMarkdownTextEditor: View {
+    @Binding var text: String
+    let controller: MarkdownEditorController
+    let isEditable: Bool
+    let onImageAction: () -> Void
+
+    @State private var selection: TextSelection?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextEditor(text: $text, selection: $selection)
+            .scrollContentBackground(.hidden)
+            .background(Color.clear)
+            .font(.system(size: 16, design: .monospaced))
+            .foregroundStyle(AppTheme.textPrimary)
+            .tint(AppTheme.accent)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+            .frame(minHeight: 380, alignment: .topLeading)
+            .focused($focused)
+            .disabled(!isEditable)
+            .toolbar {
+                if focused {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        MarkdownToolbar(controller: controller, onImageAction: onImageAction)
+                    }
+                }
+            }
+            .onAppear {
+                configureController()
+            }
+            .onChange(of: focused) { _, newValue in
+                controller.setFocused(newValue)
+            }
+    }
+
+    private func configureController() {
+        let textBinding = $text
+        let selectionBinding = $selection
+        controller.insertText = { replacement in
+            Self.insert(replacement, into: textBinding, selection: selectionBinding)
+        }
+        controller.wrapText = { prefix, suffix, placeholder in
+            Self.wrap(prefix: prefix, suffix: suffix, placeholder: placeholder, in: textBinding, selection: selectionBinding)
+        }
+        controller.prefixLine = { marker in
+            Self.prefixLine(with: marker, in: textBinding, selection: selectionBinding)
+        }
+        controller.insertImageAction = { path in
+            Self.insertImage(path: path, into: textBinding, selection: selectionBinding)
+        }
+        controller.undoAction = {
+            UIApplication.shared.sendAction(Selector(("undo:")), to: nil, from: nil, for: nil)
+        }
+        controller.redoAction = {
+            UIApplication.shared.sendAction(Selector(("redo:")), to: nil, from: nil, for: nil)
+        }
+    }
+
+    private static func range(in text: String, selection: TextSelection?) -> Range<String.Index> {
+        guard let selection else { return text.endIndex..<text.endIndex }
+        switch selection.indices {
+        case .selection(let range):
+            return range
+        case .multiSelection(let set):
+            return set.ranges.first ?? (text.endIndex..<text.endIndex)
+        @unknown default:
+            return text.endIndex..<text.endIndex
+        }
+    }
+
+    private static func commit(
+        _ newText: String,
+        selecting offsets: Range<Int>,
+        text: Binding<String>,
+        selection: Binding<TextSelection?>
+    ) {
+        text.wrappedValue = newText
+        let current = text.wrappedValue
+        let lower = min(max(0, offsets.lowerBound), current.count)
+        let upper = min(max(lower, offsets.upperBound), current.count)
+        let start = current.index(current.startIndex, offsetBy: lower)
+        let end = current.index(current.startIndex, offsetBy: upper)
+        selection.wrappedValue = TextSelection(range: start..<end)
+    }
+
+    private static func insert(
+        _ replacement: String,
+        into text: Binding<String>,
+        selection: Binding<TextSelection?>
+    ) {
+        let current = text.wrappedValue
+        let range = range(in: current, selection: selection.wrappedValue)
+        let start = current.distance(from: current.startIndex, to: range.lowerBound)
+        let newText = current.replacingCharacters(in: range, with: replacement)
+        commit(newText, selecting: start..<(start + replacement.count), text: text, selection: selection)
+    }
+
+    private static func wrap(
+        prefix: String,
+        suffix: String,
+        placeholder: String,
+        in text: Binding<String>,
+        selection: Binding<TextSelection?>
+    ) {
+        let current = text.wrappedValue
+        let range = range(in: current, selection: selection.wrappedValue)
+        let selected = String(current[range])
+        let body = selected.isEmpty ? placeholder : selected
+        let start = current.distance(from: current.startIndex, to: range.lowerBound)
+        let newText = current.replacingCharacters(in: range, with: prefix + body + suffix)
+        let bodyStart = start + prefix.count
+        commit(newText, selecting: bodyStart..<(bodyStart + body.count), text: text, selection: selection)
+    }
+
+    private static func prefixLine(
+        with marker: String,
+        in text: Binding<String>,
+        selection: Binding<TextSelection?>
+    ) {
+        let current = text.wrappedValue
+        let range = range(in: current, selection: selection.wrappedValue)
+        let lineRange = current.lineRange(for: range)
+        let line = String(current[lineRange])
+        let caret = current.distance(from: current.startIndex, to: range.lowerBound)
+
+        if line.hasPrefix(marker) {
+            let markerEnd = current.index(lineRange.lowerBound, offsetBy: marker.count)
+            let newText = current.replacingCharacters(in: lineRange.lowerBound..<markerEnd, with: "")
+            let newCaret = max(0, caret - marker.count)
+            commit(newText, selecting: newCaret..<newCaret, text: text, selection: selection)
+        } else {
+            let newText = current.replacingCharacters(in: lineRange.lowerBound..<lineRange.lowerBound, with: marker)
+            let newCaret = caret + marker.count
+            commit(newText, selecting: newCaret..<newCaret, text: text, selection: selection)
+        }
+    }
+
+    private static func insertImage(
+        path: String,
+        into text: Binding<String>,
+        selection: Binding<TextSelection?>
+    ) {
+        wrap(
+            prefix: "\n\n![",
+            suffix: "](\(path))\n\n",
+            placeholder: String(localized: "editor.image.alt"),
+            in: text,
+            selection: selection
+        )
+    }
+}
+
+private struct LegacyMarkdownTextEditor: UIViewRepresentable {
+    @Binding var text: String
+    let controller: MarkdownEditorController
+    let isEditable: Bool
+    let onImageAction: () -> Void
 
     func makeUIView(context: Context) -> UITextView {
         let textView = UITextView()
@@ -105,191 +311,122 @@ struct MarkdownTextEditor: UIViewRepresentable {
         textView.smartQuotesType = .no
         textView.smartDashesType = .no
         textView.isEditable = isEditable
-        textView.inputAccessoryView = makeAccessoryView(coordinator: context.coordinator)
-        controller.textView = textView
-        controller.textBinding = $text
+        textView.text = text
+
+        let host = UIHostingController(rootView: AnyView(
+            MarkdownToolbar(controller: controller, onImageAction: onImageAction)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(.ultraThinMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+        ))
+        host.view.backgroundColor = .clear
+        host.view.frame = CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 56)
+        host.view.autoresizingMask = [.flexibleWidth]
+        textView.inputAccessoryView = host.view
+        context.coordinator.accessoryHost = host
+
+        configureController(for: textView)
+        context.coordinator.textView = textView
+
         return textView
     }
 
     func updateUIView(_ uiView: UITextView, context: Context) {
         context.coordinator.parent = self
-        controller.textView = uiView
-        controller.textBinding = $text
         if uiView.text != text {
             uiView.text = text
         }
         uiView.isEditable = isEditable
+        configureController(for: uiView)
     }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
     }
 
-    @MainActor
-    private func makeAccessoryView(coordinator: Coordinator) -> UIView {
-        let container = UIView(frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 48))
-        container.autoresizingMask = [.flexibleWidth]
-        container.backgroundColor = AppTheme.backgroundUIColor
-
-        let divider = UIView()
-        divider.translatesAutoresizingMaskIntoConstraints = false
-        divider.backgroundColor = AppTheme.dividerUIColor
-        container.addSubview(divider)
-
-        let scrollView = UIScrollView()
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.showsHorizontalScrollIndicator = false
-        scrollView.alwaysBounceHorizontal = false
-        container.addSubview(scrollView)
-
-        let stack = UIStackView(arrangedSubviews: [
-            accessoryButton(title: "H1", action: .heading1, coordinator: coordinator),
-            accessoryButton(title: "H2", action: .heading2, coordinator: coordinator),
-            accessoryButton(title: "B", action: .bold, coordinator: coordinator),
-            accessoryButton(title: "I", action: .italic, coordinator: coordinator),
-            accessoryButton(systemImage: "link", action: .link, coordinator: coordinator),
-            accessoryButton(
-                systemImage: "photo",
-                accessibilityLabel: String(localized: "editor.toolbar.image"),
-                action: .image,
-                coordinator: coordinator
-            ),
-            accessoryButton(systemImage: "chevron.left.forwardslash.chevron.right", action: .inlineCode, coordinator: coordinator),
-            accessoryButton(systemImage: "curlybraces", action: .codeBlock, coordinator: coordinator),
-            accessoryButton(systemImage: "text.quote", action: .quote, coordinator: coordinator),
-            accessoryButton(systemImage: "list.bullet", action: .bullet, coordinator: coordinator),
-            accessoryButton(systemImage: "arrow.uturn.backward", action: .undo, coordinator: coordinator),
-            accessoryButton(systemImage: "arrow.uturn.forward", action: .redo, coordinator: coordinator)
-        ])
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.axis = .horizontal
-        stack.alignment = .center
-        stack.spacing = 18
-        scrollView.addSubview(stack)
-
-        NSLayoutConstraint.activate([
-            divider.topAnchor.constraint(equalTo: container.topAnchor),
-            divider.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            divider.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            divider.heightAnchor.constraint(equalToConstant: 0.5),
-
-            scrollView.topAnchor.constraint(equalTo: container.topAnchor, constant: 0.5),
-            scrollView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-
-            stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: 14),
-            stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -14),
-            stack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
-            stack.heightAnchor.constraint(equalTo: scrollView.frameLayoutGuide.heightAnchor)
-        ])
-
-        return container
-    }
-
-    @MainActor
-    private func accessoryButton(
-        title: String? = nil,
-        systemImage: String? = nil,
-        accessibilityLabel: String? = nil,
-        action: MarkdownAccessoryAction,
-        coordinator: Coordinator
-    ) -> UIButton {
-        let button = UIButton(type: .system)
-        button.tag = action.rawValue
-        button.addTarget(coordinator, action: #selector(Coordinator.accessoryTapped(_:)), for: .touchUpInside)
-        button.tintColor = AppTheme.textPrimaryUIColor
-
-        if let title {
-            button.setTitle(title, for: .normal)
-            button.setTitleColor(AppTheme.textPrimaryUIColor, for: .normal)
-            button.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
-        } else if let systemImage {
-            let configuration = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
-            button.setImage(UIImage(systemName: systemImage, withConfiguration: configuration), for: .normal)
+    private func configureController(for textView: UITextView) {
+        controller.insertText = { [weak textView] replacement in
+            guard let textView else { return }
+            let range = textView.selectedRange
+            let nsText = textView.text as NSString
+            textView.text = nsText.replacingCharacters(in: range, with: replacement)
+            let caret = range.location + (replacement as NSString).length
+            textView.selectedRange = NSRange(location: caret, length: 0)
+            textView.becomeFirstResponder()
         }
+        controller.wrapText = { [weak textView] prefix, suffix, placeholder in
+            guard let textView else { return }
+            let range = textView.selectedRange
+            let nsText = textView.text as NSString
+            let selected = nsText.substring(with: range)
+            let body = selected.isEmpty ? placeholder : selected
+            let replacement = prefix + body + suffix
+            textView.text = nsText.replacingCharacters(in: range, with: replacement)
+            let bodyStart = range.location + (prefix as NSString).length
+            textView.selectedRange = NSRange(location: bodyStart, length: (body as NSString).length)
+            textView.becomeFirstResponder()
+        }
+        controller.prefixLine = { [weak textView] marker in
+            guard let textView else { return }
+            let nsText = textView.text as NSString
+            let cursor = min(textView.selectedRange.location, nsText.length)
+            let lineRange = nsText.lineRange(for: NSRange(location: cursor, length: 0))
+            let line = nsText.substring(with: lineRange)
 
-        button.accessibilityLabel = accessibilityLabel ?? title ?? systemImage
-        button.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
-        return button
+            if line.hasPrefix(marker) {
+                let removal = NSRange(location: lineRange.location, length: (marker as NSString).length)
+                textView.text = nsText.replacingCharacters(in: removal, with: "")
+                textView.selectedRange = NSRange(
+                    location: max(lineRange.location, cursor - (marker as NSString).length),
+                    length: 0
+                )
+            } else {
+                textView.text = nsText.replacingCharacters(in: NSRange(location: lineRange.location, length: 0), with: marker)
+                textView.selectedRange = NSRange(location: cursor + (marker as NSString).length, length: 0)
+            }
+            textView.becomeFirstResponder()
+        }
+        controller.insertImageAction = { [weak textView] path in
+            guard let textView else { return }
+            let range = textView.selectedRange
+            let nsText = textView.text as NSString
+            let selected = nsText.substring(with: range)
+            let alt = selected.isEmpty ? String(localized: "editor.image.alt") : selected
+            let replacement = "\n\n![\(alt)](\(path))\n\n"
+            textView.text = nsText.replacingCharacters(in: range, with: replacement)
+            textView.selectedRange = NSRange(location: range.location + (replacement as NSString).length, length: 0)
+            textView.becomeFirstResponder()
+        }
+        controller.undoAction = { [weak textView] in
+            textView?.undoManager?.undo()
+        }
+        controller.redoAction = { [weak textView] in
+            textView?.undoManager?.redo()
+        }
     }
 
     final class Coordinator: NSObject, UITextViewDelegate {
-        var parent: MarkdownTextEditor
+        var parent: LegacyMarkdownTextEditor
+        weak var textView: UITextView?
+        var accessoryHost: UIHostingController<AnyView>?
 
-        init(parent: MarkdownTextEditor) {
+        init(parent: LegacyMarkdownTextEditor) {
             self.parent = parent
         }
 
-        @objc func accessoryTapped(_ sender: UIButton) {
-            guard let action = MarkdownAccessoryAction(rawValue: sender.tag) else { return }
-            switch action {
-            case .heading1:
-                parent.controller.prefixCurrentLine(with: "# ")
-            case .heading2:
-                parent.controller.prefixCurrentLine(with: "## ")
-            case .bold:
-                parent.controller.wrap(
-                    prefix: "**",
-                    suffix: "**",
-                    placeholder: String(localized: "editor.placeholder.bold")
-                )
-            case .italic:
-                parent.controller.wrap(
-                    prefix: "*",
-                    suffix: "*",
-                    placeholder: String(localized: "editor.placeholder.italic")
-                )
-            case .link:
-                parent.controller.wrap(
-                    prefix: "[",
-                    suffix: "]()",
-                    placeholder: String(localized: "editor.link.text")
-                )
-            case .image:
-                parent.onImageAction()
-            case .inlineCode:
-                parent.controller.wrap(
-                    prefix: "`",
-                    suffix: "`",
-                    placeholder: String(localized: "editor.placeholder.code")
-                )
-            case .codeBlock:
-                parent.controller.wrap(
-                    prefix: "\n```\n",
-                    suffix: "\n```\n",
-                    placeholder: String(localized: "editor.placeholder.codeBlock")
-                )
-            case .quote:
-                parent.controller.prefixCurrentLine(with: "> ")
-            case .bullet:
-                parent.controller.prefixCurrentLine(with: "- ")
-            case .undo:
-                parent.controller.undo()
-            case .redo:
-                parent.controller.redo()
-            }
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            parent.controller.setFocused(true)
+        }
+
+        func textViewDidEndEditing(_ textView: UITextView) {
+            parent.controller.setFocused(false)
         }
 
         func textViewDidChange(_ textView: UITextView) {
             parent.text = textView.text
         }
     }
-}
-
-private enum MarkdownAccessoryAction: Int, CaseIterable {
-    case heading1
-    case heading2
-    case bold
-    case italic
-    case link
-    case image
-    case inlineCode
-    case codeBlock
-    case quote
-    case bullet
-    case undo
-    case redo
 }

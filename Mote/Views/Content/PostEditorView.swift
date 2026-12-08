@@ -500,9 +500,12 @@ struct PostEditorView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 32)
             } else {
-                MarkdownTextEditor(text: $model.content, controller: editor, isEditable: true) {
-                    showImageSourceDialog = true
-                }
+                MarkdownTextEditor(
+                    text: $model.content,
+                    controller: editor,
+                    isEditable: true,
+                    onImageAction: { showImageSourceDialog = true }
+                )
                 .frame(minHeight: 380)
             }
         }
