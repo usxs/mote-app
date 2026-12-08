@@ -13,32 +13,21 @@ struct BindView: View {
     var body: some View {
         ZStack {
             background
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    brandHeader
-                    intro
-                    warningCard
-                    actionColumn
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        featureRow(icon: "key.horizontal", text: "bind.feature.keychain")
-                        featureRow(icon: "person.badge.key", text: "bind.feature.noPassword")
-                        featureRow(icon: "1.circle", text: "bind.feature.singleSite")
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        brandHeader
+                        intro
+                        warningCard
+                        actionColumn
                     }
-                    .padding(.top, 2)
-
-                    Text("bind.footer")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary.opacity(0.68))
-                        .padding(.top, 4)
+                    .frame(maxWidth: 560, alignment: .leading)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .center)
                 }
-                .frame(maxWidth: 560, alignment: .leading)
-                .padding(.horizontal, 24)
-                .padding(.top, 18)
-                .padding(.bottom, 30)
-                .frame(maxWidth: .infinity)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .fullScreenCover(isPresented: $showScanner) {
             VisionScannerView { code in
@@ -193,19 +182,6 @@ struct BindView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(Theme.warning.opacity(0.22), lineWidth: 0.5)
-        }
-    }
-
-    private func featureRow(icon: String, text: LocalizedStringKey) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 28, height: 28)
-                .background(Theme.accentSoft, in: Circle())
-            Text(text)
-                .font(.subheadline)
-                .foregroundStyle(AppTheme.textSecondary)
         }
     }
 
