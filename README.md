@@ -6,7 +6,7 @@
 
 Mote 自托管博客的原生 iOS 管理端。单站点、竖屏、零第三方依赖，面向随时记录与移动端站点管理。
 
-**当前版本：0.1.0 (1)** · 最低 iOS 17.0 · Swift 6 · SwiftUI
+**当前版本：0.1.1 (2)** · 最低 iOS 17.0 · Swift 6 · SwiftUI
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
@@ -40,7 +40,7 @@ Mote 自托管博客的原生 iOS 管理端。单站点、竖屏、零第三方�
 
 #### 从 Release 安装
 
-下载 `Mote-0.1.0-unsigned.ipa`。该构建**未签名**，不包含任何开发者证书，需要自行签名后安装：
+下载 `Mote-0.1.1-unsigned.ipa`。该构建**未签名**，不包含任何开发者证书，需要自行签名后安装：
 
 1. 使用 Sideloadly / AltStore 等工具，以你自己的 Apple ID 重签；或
 2. 使用 Xcode 打开源码，在 `Signing & Capabilities` 中选择你的 Team，连接 iPhone 后运行。
@@ -92,6 +92,7 @@ Design/AppIcon/   AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.1.1`：App 内外 Logo 统一使用同一套「暖纸张 + 陶土红 orbit」图形，并为 AppIcon 去除 alpha 通道。
 - `0.1.0`：首个公开版本，覆盖仪表盘、内容/瞬间创作、Markdown 预览、媒体库、评论审核、独立页面与导航管理。
 - Release 页面：<https://github.com/usxs/mote-app/releases>
 
@@ -101,7 +102,7 @@ Design/AppIcon/   AppIcon 概念、源文件与成品
 
 A native iOS admin app for self-hosted [Mote](https://github.com/usxs/mote) blogs. Single-site, portrait-only, built with SwiftUI and Swift 6, with zero third-party dependencies.
 
-**Version 0.1.0 (1)** · iOS 17.0+ · Swift 6 · SwiftUI
+**Version 0.1.1 (2)** · iOS 17.0+ · Swift 6 · SwiftUI
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
@@ -126,7 +127,7 @@ A native iOS admin app for self-hosted [Mote](https://github.com/usxs/mote) blog
 
 ### Installation
 
-Download `Mote-0.1.0-unsigned.ipa` from the Releases page. The build is **unsigned** and contains no developer certificate. Re-sign it with your Apple ID using Sideloadly/AltStore, or build from source with your Xcode team configured.
+Download `Mote-0.1.1-unsigned.ipa` from the Releases page. The build is **unsigned** and contains no developer certificate. Re-sign it with your Apple ID using Sideloadly/AltStore, or build from source with your Xcode team configured.
 
 ```bash
 xcodebuild -project Mote.xcodeproj \
