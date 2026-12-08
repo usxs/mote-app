@@ -44,6 +44,7 @@ struct BindView: View {
             VisionScannerView { code in
                 let error = await viewModel.bind(rawPayload: code, session: session)
                 if error == nil {
+                    showScanner = false
                     onBound?()
                 }
                 return error

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 struct APIClient: Sendable {
@@ -244,6 +245,7 @@ struct APIClient: Sendable {
         request.setValue("Mote-iOS/0.1", forHTTPHeaderField: "User-Agent")
         if isSameOrigin(url) {
             request.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
+            request.setValue(DeviceInfo.header, forHTTPHeaderField: "X-Mote-Device")
         }
 
         let data: Data
@@ -302,6 +304,7 @@ struct APIClient: Sendable {
         request.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Mote-iOS/0.1", forHTTPHeaderField: "User-Agent")
+        request.setValue(DeviceInfo.header, forHTTPHeaderField: "X-Mote-Device")
         if let body {
             request.httpBody = body
             request.setValue(contentType ?? "application/json", forHTTPHeaderField: "Content-Type")
@@ -384,6 +387,7 @@ struct APIClient: Sendable {
         request.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Mote-iOS/0.1", forHTTPHeaderField: "User-Agent")
+        request.setValue(DeviceInfo.header, forHTTPHeaderField: "X-Mote-Device")
 
         let data: Data
         let response: URLResponse
@@ -474,5 +478,34 @@ struct APIClient: Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         return decoder
+    }
+}
+
+/// Human-readable device identity sent with authenticated requests so the
+/// admin console can show which phone last used a pairing key.
+enum DeviceInfo {
+    static let header: String = {
+        let model = simulatedModel ?? machineIdentifier
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        let versionText = [version.majorVersion, version.minorVersion, version.patchVersion]
+            .map(String.init)
+            .joined(separator: ".")
+        return "\(model) (iOS \(versionText))"
+    }()
+
+    private static var simulatedModel: String? {
+        guard let value = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"],
+              !value.isEmpty else { return nil }
+        return value
+    }
+
+    private static var machineIdentifier: String {
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        let identifier = Mirror(reflecting: systemInfo.machine).children.reduce(into: "") { result, element in
+            guard let value = element.value as? Int8, value != 0 else { return }
+            result.append(Character(UnicodeScalar(UInt8(bitPattern: value))))
+        }
+        return identifier.isEmpty ? "iOS" : identifier
     }
 }
