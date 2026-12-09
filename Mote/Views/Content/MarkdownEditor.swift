@@ -70,44 +70,59 @@ struct MarkdownTextEditor: View {
 private struct MarkdownToolbar: View {
     @ObservedObject var controller: MarkdownEditorController
     let onImageAction: () -> Void
+    var expansion: CGFloat = 1
+
+    @State private var feedback = 0
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             button("H1") { controller.prefixCurrentLine(with: "# ") }
+                .offset(x: centerShift(0))
             button("H2") { controller.prefixCurrentLine(with: "## ") }
+                .offset(x: centerShift(1))
             button("B") {
                 controller.wrap(prefix: "**", suffix: "**", placeholder: String(localized: "editor.placeholder.bold"))
             }
+            .offset(x: centerShift(2))
             button("I") {
                 controller.wrap(prefix: "*", suffix: "*", placeholder: String(localized: "editor.placeholder.italic"))
             }
+            .offset(x: centerShift(3))
             systemButton("link") {
                 controller.wrap(prefix: "[", suffix: "]()", placeholder: String(localized: "editor.link.text"))
             }
+            .offset(x: centerShift(4))
             systemButton("photo") {
                 onImageAction()
             }
+            .offset(x: centerShift(5))
             systemButton("text.quote") { controller.prefixCurrentLine(with: "> ") }
+                .offset(x: centerShift(6))
             systemButton("list.bullet") { controller.prefixCurrentLine(with: "- ") }
+                .offset(x: centerShift(7))
             Menu {
                 Button {
-                    controller.wrap(prefix: "`", suffix: "`", placeholder: String(localized: "editor.placeholder.code"))
+                    perform {
+                        controller.wrap(prefix: "`", suffix: "`", placeholder: String(localized: "editor.placeholder.code"))
+                    }
                 } label: {
                     Label("editor.toolbar.code", systemImage: "chevron.left.forwardslash.chevron.right")
                 }
                 Button {
-                    controller.wrap(prefix: "\n```\n", suffix: "\n```\n", placeholder: String(localized: "editor.placeholder.codeBlock"))
+                    perform {
+                        controller.wrap(prefix: "\n```\n", suffix: "\n```\n", placeholder: String(localized: "editor.placeholder.codeBlock"))
+                    }
                 } label: {
                     Label("editor.toolbar.codeBlock", systemImage: "curlybraces")
                 }
                 Divider()
                 Button {
-                    controller.undo()
+                    perform { controller.undo() }
                 } label: {
                     Label("editor.toolbar.undo", systemImage: "arrow.uturn.backward")
                 }
                 Button {
-                    controller.redo()
+                    perform { controller.redo() }
                 } label: {
                     Label("editor.toolbar.redo", systemImage: "arrow.uturn.forward")
                 }
@@ -115,25 +130,299 @@ private struct MarkdownToolbar: View {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(AppTheme.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(Text("editor.toolbar.more"))
+            .offset(x: centerShift(8))
         }
+        .buttonStyle(MarkdownToolbarButtonStyle())
+        .sensoryFeedback(.impact(weight: .light), trigger: feedback)
     }
 
     private func button(_ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            perform(action)
+        } label: {
             Text(label)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .contentShape(Rectangle())
         }
         .foregroundStyle(AppTheme.textPrimary)
     }
 
     private func systemButton(_ systemName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            perform(action)
+        } label: {
             Image(systemName: systemName)
                 .font(.system(size: 14, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .contentShape(Rectangle())
         }
         .foregroundStyle(AppTheme.textPrimary)
+    }
+
+    private func perform(_ action: @escaping () -> Void) {
+        feedback += 1
+        action()
+    }
+
+    private func centerShift(_ index: Int) -> CGFloat {
+        (1 - min(max(expansion, 0), 1)) * CGFloat(4 - index) * 1.4
+    }
+}
+
+private struct MarkdownToolbarButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.68), value: configuration.isPressed)
+    }
+}
+
+/// The capsule body plus the small, rounded pendant that points at the keyboard.
+/// `expansion` drives the horizontal liquid spread without scaling the button layer.
+private struct LiquidToolbarShape: Shape {
+    var expansion: CGFloat
+    var bodyHeight: CGFloat = 44
+    var pointerHeight: CGFloat = 8
+    var collapsedWidth: CGFloat = 28
+
+    var animatableData: CGFloat {
+        get { expansion }
+        set { expansion = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let progress = min(max(expansion, 0), 1)
+        let fullWidth = max(rect.width, collapsedWidth)
+        let width = collapsedWidth + (fullWidth - collapsedWidth) * progress
+        let left = rect.midX - width / 2
+        let right = rect.midX + width / 2
+        let top = rect.minY
+        let bottom = rect.minY + bodyHeight
+        let topRadius = min(bodyHeight / 2, width / 2)
+        let bottomRadius = min(14, max(6, width * 0.18))
+        let flatHalf = max(0, width / 2 - bottomRadius)
+        let rootHalf = min(14, flatHalf)
+        let tipHalf = max(2, 3.2 * (0.35 + 0.65 * progress))
+        let tipBottom = bottom + pointerHeight
+        let tipCenterY = tipBottom - 2.2
+        let centerX = rect.midX
+
+        var path = Path()
+        path.move(to: CGPoint(x: left + topRadius, y: top))
+        path.addLine(to: CGPoint(x: right - topRadius, y: top))
+        path.addArc(
+            center: CGPoint(x: right - topRadius, y: top + topRadius),
+            radius: topRadius,
+            startAngle: .degrees(-90),
+            endAngle: .degrees(0),
+            clockwise: false
+        )
+        path.addLine(to: CGPoint(x: right, y: bottom - bottomRadius))
+        path.addArc(
+            center: CGPoint(x: right - bottomRadius, y: bottom - bottomRadius),
+            radius: bottomRadius,
+            startAngle: .degrees(0),
+            endAngle: .degrees(90),
+            clockwise: false
+        )
+        path.addLine(to: CGPoint(x: centerX + rootHalf, y: bottom))
+
+        // Right side of the droplet: a soft concave neck into a rounded tip.
+        path.addCurve(
+            to: CGPoint(x: centerX + tipHalf, y: tipCenterY),
+            control1: CGPoint(x: centerX + rootHalf * 0.72, y: bottom + pointerHeight * 0.18),
+            control2: CGPoint(x: centerX + tipHalf + 1.2, y: bottom + pointerHeight * 0.52)
+        )
+        path.addCurve(
+            to: CGPoint(x: centerX, y: tipBottom),
+            control1: CGPoint(x: centerX + tipHalf + 1.4, y: tipBottom - 0.6),
+            control2: CGPoint(x: centerX + 1.0, y: tipBottom)
+        )
+        path.addCurve(
+            to: CGPoint(x: centerX - tipHalf, y: tipCenterY),
+            control1: CGPoint(x: centerX - 1.0, y: tipBottom),
+            control2: CGPoint(x: centerX - tipHalf - 1.4, y: tipBottom - 0.6)
+        )
+        path.addCurve(
+            to: CGPoint(x: centerX - rootHalf, y: bottom),
+            control1: CGPoint(x: centerX - tipHalf - 1.2, y: bottom + pointerHeight * 0.52),
+            control2: CGPoint(x: centerX - rootHalf * 0.72, y: bottom + pointerHeight * 0.18)
+        )
+
+        path.addLine(to: CGPoint(x: left + bottomRadius, y: bottom))
+        path.addArc(
+            center: CGPoint(x: left + bottomRadius, y: bottom - bottomRadius),
+            radius: bottomRadius,
+            startAngle: .degrees(90),
+            endAngle: .degrees(180),
+            clockwise: false
+        )
+        path.addLine(to: CGPoint(x: left, y: top + topRadius))
+        path.addArc(
+            center: CGPoint(x: left + topRadius, y: top + topRadius),
+            radius: topRadius,
+            startAngle: .degrees(180),
+            endAngle: .degrees(270),
+            clockwise: false
+        )
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Floating keyboard accessory used by the post editor. It is mounted with
+/// `safeAreaInset` because the system keyboard toolbar clips custom shapes and
+/// owns the width animation that the liquid transition needs.
+struct MarkdownKeyboardToolbar: View {
+    @ObservedObject var controller: MarkdownEditorController
+    let isActive: Bool
+    let onImageAction: () -> Void
+    let onDismissed: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var expansion: CGFloat = 0
+    @State private var contentOpacity: Double = 0
+    @State private var shapeOpacity: Double = 0
+    @State private var sinkOffset: CGFloat = 12
+    @State private var generation = 0
+    @State private var animationTask: Task<Void, Never>?
+
+    private var shape: LiquidToolbarShape {
+        LiquidToolbarShape(expansion: expansion)
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            glassLayer
+
+            MarkdownToolbar(controller: controller, onImageAction: onImageAction, expansion: expansion)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity)
+                .frame(height: 44, alignment: .top)
+                .frame(height: 52, alignment: .top)
+                .clipShape(shape)
+                .opacity(contentOpacity)
+                .offset(y: (1 - expansion) * 2)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 52)
+        .offset(y: sinkOffset)
+        .opacity(shapeOpacity)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 3)
+        .allowsHitTesting(shapeOpacity > 0.5 && expansion > 0.3)
+        .onAppear {
+            if isActive {
+                open()
+            }
+        }
+        .onChange(of: isActive) { _, active in
+            if active {
+                open()
+            } else {
+                close()
+            }
+        }
+        .onDisappear {
+            generation += 1
+            animationTask?.cancel()
+        }
+    }
+
+    @ViewBuilder
+    private var glassLayer: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 12) {
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .glassEffect(.regular.interactive(), in: shape)
+            }
+        } else {
+            shape
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    shape.stroke(
+                        LinearGradient(
+                            colors: [
+                                .white.opacity(colorScheme == .dark ? 0.22 : 0.55),
+                                .white.opacity(0.02)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+                }
+                .shadow(color: .black.opacity(0.12), radius: 14, y: 5)
+        }
+    }
+
+    private func open() {
+        generation += 1
+        let token = generation
+        animationTask?.cancel()
+
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            expansion = 0
+            contentOpacity = 0
+            shapeOpacity = 0
+            sinkOffset = 12
+        }
+
+        animationTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(20))
+            guard token == generation else { return }
+
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.8)) {
+                shapeOpacity = 1
+                sinkOffset = 0
+            }
+
+            try? await Task.sleep(for: .milliseconds(110))
+            guard token == generation else { return }
+
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.74)) {
+                expansion = 1
+            }
+            withAnimation(.easeOut(duration: 0.18).delay(0.12)) {
+                contentOpacity = 1
+            }
+        }
+    }
+
+    private func close() {
+        generation += 1
+        let token = generation
+        animationTask?.cancel()
+
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.88)) {
+            expansion = 0
+        }
+        withAnimation(.easeOut(duration: 0.08)) {
+            contentOpacity = 0
+        }
+
+        animationTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(180))
+            guard token == generation else { return }
+
+            withAnimation(.easeIn(duration: 0.12)) {
+                sinkOffset = 14
+                shapeOpacity = 0
+            }
+
+            try? await Task.sleep(for: .milliseconds(130))
+            guard token == generation else { return }
+            onDismissed()
+        }
     }
 }
 
@@ -159,13 +448,6 @@ private struct ModernMarkdownTextEditor: View {
             .frame(minHeight: 380, alignment: .topLeading)
             .focused($focused)
             .disabled(!isEditable)
-            .toolbar {
-                if focused {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        MarkdownToolbar(controller: controller, onImageAction: onImageAction)
-                    }
-                }
-            }
             .onAppear {
                 configureController()
             }
@@ -313,21 +595,6 @@ private struct LegacyMarkdownTextEditor: UIViewRepresentable {
         textView.isEditable = isEditable
         textView.text = text
 
-        let host = UIHostingController(rootView: AnyView(
-            MarkdownToolbar(controller: controller, onImageAction: onImageAction)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(.ultraThinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-        ))
-        host.view.backgroundColor = .clear
-        host.view.frame = CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 56)
-        host.view.autoresizingMask = [.flexibleWidth]
-        textView.inputAccessoryView = host.view
-        context.coordinator.accessoryHost = host
-
         configureController(for: textView)
         context.coordinator.textView = textView
 
@@ -411,7 +678,6 @@ private struct LegacyMarkdownTextEditor: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: LegacyMarkdownTextEditor
         weak var textView: UITextView?
-        var accessoryHost: UIHostingController<AnyView>?
 
         init(parent: LegacyMarkdownTextEditor) {
             self.parent = parent

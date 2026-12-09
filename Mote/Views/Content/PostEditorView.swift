@@ -34,6 +34,7 @@ struct PostEditorView: View {
     @State private var showUnlockAlert = false
     @State private var unlockPassword = ""
     @State private var showMoreSettings = false
+    @State private var showMarkdownToolbar = false
 
     init(postID: Int64?, onSaved: @escaping () -> Void) {
         self.postID = postID
@@ -54,6 +55,21 @@ struct PostEditorView: View {
                 .padding(.bottom, 40)
             }
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if showMarkdownToolbar {
+                    MarkdownKeyboardToolbar(
+                        controller: editor,
+                        isActive: editor.isFocused,
+                        onImageAction: { showImageSourceDialog = true },
+                        onDismissed: { showMarkdownToolbar = false }
+                    )
+                }
+            }
+            .onChange(of: editor.isFocused) { _, focused in
+                if focused {
+                    showMarkdownToolbar = true
+                }
+            }
             .background(AppTheme.background)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
