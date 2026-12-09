@@ -2455,13 +2455,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A new QR code replaces the current site and the write token in Keychain."
+            "value": "Scanning a new QR code will replace the current site and your saved sign-in credentials."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新的二维码会替换当前站点与 Keychain 中的写入令牌。"
+            "value": "扫描新二维码将替换当前站点与本地登录凭证。"
           }
         }
       }

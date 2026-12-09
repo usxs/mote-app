@@ -8,6 +8,7 @@ struct DashboardView: View {
 
     @State private var showRebindPopover = false
     @State private var showRebind = false
+    @State private var rebindHaptic = 0
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -65,37 +66,70 @@ struct DashboardView: View {
     }
 
     private var rebindPopover: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("dashboard.rebindConfirmTitle")
-                .font(.subheadline.weight(.semibold))
-            Text("dashboard.rebindConfirmMessage")
-                .font(.caption)
-                .foregroundStyle(AppTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Divider()
-                .overlay(Theme.separator.opacity(0.55))
-
-            Button {
-                showRebindPopover = false
-                showRebind = true
-            } label: {
-                Label("dashboard.rebindConfirm", systemImage: "qrcode.viewfinder")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 7) {
+                    Image(systemName: "qrcode.viewfinder")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(AppTheme.accent.opacity(0.85))
+                    Text("dashboard.rebindConfirmTitle")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                }
+                Text("dashboard.rebindConfirmMessage")
+                    .font(.system(size: 14))
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.plain)
 
-            Button("common.cancel", role: .cancel) {
-                showRebindPopover = false
+            HStack(spacing: 10) {
+                Button {
+                    rebindHaptic += 1
+                    showRebindPopover = false
+                } label: {
+                    Text("common.cancel")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .frame(width: 94, height: 44)
+                        .background(Color.primary.opacity(0.07), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(RebindPopoverButtonStyle())
+
+                Button {
+                    rebindHaptic += 1
+                    showRebindPopover = false
+                    showRebind = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "qrcode.viewfinder")
+                            .font(.system(size: 14, weight: .semibold))
+                            .accessibilityHidden(true)
+                        Text("dashboard.rebindConfirm")
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                    .foregroundStyle(rebindPrimaryLabel)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(AppTheme.accent, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(RebindPopoverButtonStyle())
+                .accessibilityLabel(Text("dashboard.rebindConfirm"))
             }
-            .font(.subheadline)
-            .foregroundStyle(AppTheme.textSecondary)
-            .buttonStyle(.plain)
         }
-        .padding(14)
-        .frame(width: 236)
+        .padding(20)
+        .frame(width: 276)
+        .sensoryFeedback(.impact(weight: .light), trigger: rebindHaptic)
+    }
+
+    private var rebindPrimaryLabel: Color {
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0x18 / 255, green: 0x16 / 255, blue: 0x14 / 255, alpha: 1)
+                : .white
+        })
     }
 
     private var header: some View {
@@ -801,5 +835,13 @@ private struct ActivityRow: View {
                 .lineLimit(1)
         }
         .padding(.vertical, 9)
+    }
+}
+
+private struct RebindPopoverButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
