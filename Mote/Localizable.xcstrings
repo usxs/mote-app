@@ -2198,23 +2198,6 @@
         }
       }
     },
-    "dashboard.newMoment": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moment"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "发瞬间"
-          }
-        }
-      }
-    },
     "dashboard.noActivity": {
       "extractionState": "manual",
       "localizations": {
@@ -2401,23 +2384,6 @@
         }
       }
     },
-    "dashboard.quickActions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick actions"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "快捷操作"
-          }
-        }
-      }
-    },
     "dashboard.rebind": {
       "localizations": {
         "en": {
@@ -2495,23 +2461,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近动态"
-          }
-        }
-      }
-    },
-    "dashboard.reviewComments": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "审评论"
           }
         }
       }
@@ -2800,23 +2749,6 @@
         }
       }
     },
-    "dashboard.uploadMedia": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Upload"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "传媒体"
-          }
-        }
-      }
-    },
     "dashboard.version": {
       "extractionState": "manual",
       "localizations": {
@@ -2847,23 +2779,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "次浏览"
-          }
-        }
-      }
-    },
-    "dashboard.writePost": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Write"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "写文章"
           }
         }
       }

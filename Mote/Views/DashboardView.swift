@@ -34,7 +34,6 @@ struct DashboardView: View {
                     }
 
                     metricsSection
-                    quickActionsCard
                     insightsSection
                     recentActivityCard
                 }
@@ -51,7 +50,8 @@ struct DashboardView: View {
             }
             .task {
                 await model.loadIfNeeded(using: session.apiClient)
-            }            .toolbar(.hidden, for: .navigationBar)
+            }
+            .toolbar(.hidden, for: .navigationBar)
             .fullScreenCover(isPresented: $showRebind) {
                 BindView(isRebind: true) {
                     showRebind = false
@@ -310,49 +310,6 @@ struct DashboardView: View {
                 }
             }
         }
-    }
-
-    private var quickActionsCard: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            HStack {
-                Text("dashboard.quickActions")
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                Spacer()
-            }
-
-            HStack(spacing: 6) {
-                QuickActionButton(
-                    title: "dashboard.writePost",
-                    icon: "square.and.pencil",
-                    tint: Theme.accent
-                ) {
-                    selectedTab = .content
-                }
-                QuickActionButton(
-                    title: "dashboard.newMoment",
-                    icon: "bolt.fill",
-                    tint: Theme.accent
-                ) {
-                    selectedTab = .moments
-                }
-                QuickActionButton(
-                    title: "dashboard.uploadMedia",
-                    icon: "photo.badge.plus",
-                    tint: Theme.accent
-                ) {
-                    openMediaLibrary()
-                }
-                QuickActionButton(
-                    title: "dashboard.reviewComments",
-                    icon: "checkmark.bubble",
-                    tint: Theme.warning,
-                    badge: model.pendingCommentCount
-                ) {
-                    selectedTab = .comments
-                }
-            }
-        }
-        .moteCard()
     }
 
     @ViewBuilder
@@ -707,42 +664,6 @@ private struct MetricPlaceholder: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .moteCard(padding: 15)
         .redacted(reason: .placeholder)
-    }
-}
-
-private struct QuickActionButton: View {
-    let title: LocalizedStringKey
-    let icon: String
-    let tint: Color
-    var badge: Int = 0
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 7) {
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: icon)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(tint)
-                        .frame(width: 34, height: 34)
-                        .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                    if badge > 0 {
-                        Circle()
-                            .fill(.red)
-                            .frame(width: 7, height: 7)
-                            .offset(x: 2, y: -2)
-                    }
-                }
-                Text(title)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.plain)
     }
 }
 

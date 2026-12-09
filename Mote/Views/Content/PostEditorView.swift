@@ -61,7 +61,11 @@ struct PostEditorView: View {
                         controller: editor,
                         isActive: editor.isFocused,
                         onImageAction: { showImageSourceDialog = true },
-                        onDismissed: { showMarkdownToolbar = false }
+                        onDismissed: {
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                showMarkdownToolbar = false
+                            }
+                        }
                     )
                 }
             }
