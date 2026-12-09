@@ -6,7 +6,7 @@
 
 Mote 自托管博客的原生 iOS 管理端。单站点、竖屏、零第三方依赖，面向随时记录与移动端站点管理。
 
-**当前版本：0.1.6 (7)** · 最低 iOS 17.0 · Swift 6 · SwiftUI
+**当前版本：0.1.7 (8)** · 最低 iOS 17.0 · Swift 6 · SwiftUI
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
@@ -20,7 +20,7 @@ Mote 自托管博客的原生 iOS 管理端。单站点、竖屏、零第三方�
 ### 功能
 
 - **扫码绑定**：VisionKit 扫描后台生成的二维码，校验 `GET /api/auth/me` 的 `scope == "write"` 后写入 Keychain；兼容 `mote://bind?url=...&key=...`，并提供手动输入兜底。
-- **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势、最近动态和快捷操作。
+- **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势和最近动态。
 - **内容创作**：文章分页与筛选、Markdown 编辑器、本地草稿、服务端渲染预览、封面与正文图片上传；全量更新时保留状态、发布时间与加密文章密文。
 - **瞬间**：快捷图文发布、本地搜索与状态筛选、多图网格与全屏预览、编辑与删除。
 - **评论审核**：待审核 / 已通过 / 垃圾 / 已拒绝筛选，左滑与详情页审核操作，Tab 待审核红点。
@@ -40,7 +40,7 @@ Mote 自托管博客的原生 iOS 管理端。单站点、竖屏、零第三方�
 
 #### 从 Release 安装
 
-下载 `Mote-0.1.6-unsigned.ipa`。该构建**未签名**，不包含任何开发者证书，需要自行签名后安装：
+下载 `Mote-0.1.7-unsigned.ipa`。该构建**未签名**，不包含任何开发者证书，需要自行签名后安装：
 
 1. 使用 Sideloadly / AltStore 等工具，以你自己的 Apple ID 重签；或
 2. 使用 Xcode 打开源码，在 `Signing & Capabilities` 中选择你的 Team，连接 iPhone 后运行。
@@ -92,6 +92,7 @@ Design/AppIcon/   AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.1.7`：移除仪表盘快捷操作区，精简首屏内容；键盘 Markdown 工具栏恢复更明显的液态玻璃质感，增加玻璃高光描边与柔和投影，并继续使用原生 Liquid Glass / 超薄材质降级、自定义“更多”菜单和横向展开动画。
 - `0.1.6`：进一步完善键盘液态玻璃工具栏：底部指针改为更尖的水滴，修正玻璃层宽度未参与布局导致的弹出跳变，重新分配“先浮起水滴、再横向铺展”的两段弹簧；同时修复点击工具栏按钮会误收键盘、导致图片选择弹窗不出现的问题。H1/H2、加粗、斜体、链接、图片、引用、列表及“更多”菜单功能保持不变。
 - `0.1.5`：键盘 Markdown 工具栏升级为 iOS 液态玻璃风格，聚焦时从键盘上方正中冒出水滴并横向铺展，失焦时收拢成水滴后沉入键盘；iOS 26 使用原生 Liquid Glass，低版本降级为超薄材质，并加入按压缩放与轻触觉反馈。同步优化「重新绑定站点」弹窗的间距、文案与双胶囊按钮。
 - `0.1.4`：重写文章正文编辑器为原生 SwiftUI TextEditor，恢复 iOS 原生键盘上方的 Markdown 快捷键浮层；H1/H2、加粗、斜体、链接、图片、引用、列表直接显示，行内代码、代码块、撤销/重做收进“更多”菜单，避免按钮被屏幕边缘裁切。
@@ -107,14 +108,14 @@ Design/AppIcon/   AppIcon 概念、源文件与成品
 
 A native iOS admin app for self-hosted [Mote](https://github.com/usxs/mote) blogs. Single-site, portrait-only, built with SwiftUI and Swift 6, with zero third-party dependencies.
 
-**Version 0.1.6 (7)** · iOS 17.0+ · Swift 6 · SwiftUI
+**Version 0.1.7 (8)** · iOS 17.0+ · Swift 6 · SwiftUI
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
 ### Features
 
 - **QR pairing** with VisionKit, validated against `GET /api/auth/me` (`scope == "write"`) and stored in the Keychain. Supports `mote://bind?url=...&key=...` and manual entry.
-- **Dashboard** with site status, content metrics, publishing insights, recent activity, and quick actions.
+- **Dashboard** with site status, content metrics, publishing insights, and recent activity.
 - **Posts**: paginated filtering, Markdown editor, local drafts, server-rendered preview, cover/body image upload, and full-update safety (status, publish date, encrypted content preserved).
 - **Moments**: quick text/image publishing, local search and status filters, multi-image grid, full-screen preview, edit and delete.
 - **Comments**: pending/approved/spam/rejected filters, swipe actions, detail moderation sheet, and a pending badge.
@@ -132,7 +133,7 @@ A native iOS admin app for self-hosted [Mote](https://github.com/usxs/mote) blog
 
 ### Installation
 
-Download `Mote-0.1.6-unsigned.ipa` from the Releases page. The build is **unsigned** and contains no developer certificate. Re-sign it with your Apple ID using Sideloadly/AltStore, or build from source with your Xcode team configured.
+Download `Mote-0.1.7-unsigned.ipa` from the Releases page. The build is **unsigned** and contains no developer certificate. Re-sign it with your Apple ID using Sideloadly/AltStore, or build from source with your Xcode team configured.
 
 ```bash
 xcodebuild -project Mote.xcodeproj \
