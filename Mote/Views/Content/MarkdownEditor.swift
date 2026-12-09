@@ -1,6 +1,14 @@
 import SwiftUI
 import UIKit
 
+/// The window-wide "tap outside to dismiss" recognizer must not treat the
+/// floating keyboard toolbar as outside content. The toolbar publishes its
+/// window-space frame here so the recognizer can ignore hits inside it.
+@MainActor
+enum KeyboardToolbarHitArea {
+    static var frame: CGRect = .null
+}
+
 @MainActor
 final class MarkdownEditorController: ObservableObject {
     @Published private(set) var isFocused = false
@@ -170,7 +178,7 @@ private struct MarkdownToolbar: View {
     }
 
     private func centerShift(_ index: Int) -> CGFloat {
-        (1 - min(max(expansion, 0), 1)) * CGFloat(4 - index) * 1.4
+        (1 - min(max(expansion, 0), 1)) * CGFloat(4 - index) * 4.0
     }
 }
 
@@ -182,12 +190,12 @@ private struct MarkdownToolbarButtonStyle: ButtonStyle {
     }
 }
 
-/// The capsule body plus the small, rounded pendant that points at the keyboard.
+/// The capsule body plus a sharp, water-drop pendant that points at the keyboard.
 /// `expansion` drives the horizontal liquid spread without scaling the button layer.
 private struct LiquidToolbarShape: Shape {
     var expansion: CGFloat
     var bodyHeight: CGFloat = 44
-    var pointerHeight: CGFloat = 8
+    var pointerHeight: CGFloat = 12
     var collapsedWidth: CGFloat = 28
 
     var animatableData: CGFloat {
@@ -206,10 +214,8 @@ private struct LiquidToolbarShape: Shape {
         let topRadius = min(bodyHeight / 2, width / 2)
         let bottomRadius = min(14, max(6, width * 0.18))
         let flatHalf = max(0, width / 2 - bottomRadius)
-        let rootHalf = min(14, flatHalf)
-        let tipHalf = max(2, 3.2 * (0.35 + 0.65 * progress))
+        let rootHalf = min(12, flatHalf)
         let tipBottom = bottom + pointerHeight
-        let tipCenterY = tipBottom - 2.2
         let centerX = rect.midX
 
         var path = Path()
@@ -232,26 +238,18 @@ private struct LiquidToolbarShape: Shape {
         )
         path.addLine(to: CGPoint(x: centerX + rootHalf, y: bottom))
 
-        // Right side of the droplet: a soft concave neck into a rounded tip.
-        path.addCurve(
-            to: CGPoint(x: centerX + tipHalf, y: tipCenterY),
-            control1: CGPoint(x: centerX + rootHalf * 0.72, y: bottom + pointerHeight * 0.18),
-            control2: CGPoint(x: centerX + tipHalf + 1.2, y: bottom + pointerHeight * 0.52)
-        )
+        // A long, smooth taper into a single sharp point. Unlike a rounded
+        // pendant, the control points stay outside the neck so the silhouette
+        // reads as a water drop instead of a bubble with a nub.
         path.addCurve(
             to: CGPoint(x: centerX, y: tipBottom),
-            control1: CGPoint(x: centerX + tipHalf + 1.4, y: tipBottom - 0.6),
-            control2: CGPoint(x: centerX + 1.0, y: tipBottom)
-        )
-        path.addCurve(
-            to: CGPoint(x: centerX - tipHalf, y: tipCenterY),
-            control1: CGPoint(x: centerX - 1.0, y: tipBottom),
-            control2: CGPoint(x: centerX - tipHalf - 1.4, y: tipBottom - 0.6)
+            control1: CGPoint(x: centerX + rootHalf - 2.0, y: bottom + pointerHeight * 0.18),
+            control2: CGPoint(x: centerX + 3.2, y: bottom + pointerHeight * 0.68)
         )
         path.addCurve(
             to: CGPoint(x: centerX - rootHalf, y: bottom),
-            control1: CGPoint(x: centerX - tipHalf - 1.2, y: bottom + pointerHeight * 0.52),
-            control2: CGPoint(x: centerX - rootHalf * 0.72, y: bottom + pointerHeight * 0.18)
+            control1: CGPoint(x: centerX - 3.2, y: bottom + pointerHeight * 0.68),
+            control2: CGPoint(x: centerX - rootHalf + 2.0, y: bottom + pointerHeight * 0.18)
         )
 
         path.addLine(to: CGPoint(x: left + bottomRadius, y: bottom))
@@ -272,6 +270,37 @@ private struct LiquidToolbarShape: Shape {
         )
         path.closeSubpath()
         return path
+    }
+}
+
+/// Reports the toolbar's frame in window coordinates without participating in
+/// hit testing or layout. Kept in a UIView so `.global` coordinate differences
+/// between the SwiftUI scene and the window cannot move the defensive region.
+private struct KeyboardToolbarFrameReader: UIViewRepresentable {
+    func makeUIView(context: Context) -> FrameView {
+        FrameView()
+    }
+
+    func updateUIView(_ uiView: FrameView, context: Context) {}
+
+    final class FrameView: UIView {
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let window else {
+                KeyboardToolbarHitArea.frame = .null
+                return
+            }
+            KeyboardToolbarHitArea.frame = convert(bounds, to: window)
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window == nil {
+                KeyboardToolbarHitArea.frame = .null
+            } else {
+                setNeedsLayout()
+            }
+        }
     }
 }
 
@@ -297,24 +326,28 @@ struct MarkdownKeyboardToolbar: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            glassLayer
+        GeometryReader { proxy in
+            let width = max(proxy.size.width, 1)
 
-            MarkdownToolbar(controller: controller, onImageAction: onImageAction, expansion: expansion)
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity)
-                .frame(height: 44, alignment: .top)
-                .frame(height: 52, alignment: .top)
-                .clipShape(shape)
-                .opacity(contentOpacity)
-                .offset(y: (1 - expansion) * 2)
+            ZStack(alignment: .top) {
+                glassLayer(width: width)
+
+                MarkdownToolbar(controller: controller, onImageAction: onImageAction, expansion: expansion)
+                    .padding(.horizontal, 8)
+                    .frame(width: width, height: 44, alignment: .top)
+                    .frame(width: width, height: 56, alignment: .top)
+                    .clipShape(shape)
+                    .opacity(contentOpacity)
+                    .offset(y: (1 - expansion) * 2)
+            }
+            .frame(width: width, height: 56)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 52)
+        .frame(height: 56)
         .offset(y: sinkOffset)
         .opacity(shapeOpacity)
         .padding(.horizontal, 12)
         .padding(.bottom, 3)
+        .background(KeyboardToolbarFrameReader().allowsHitTesting(false))
         .allowsHitTesting(shapeOpacity > 0.5 && expansion > 0.3)
         .onAppear {
             if isActive {
@@ -335,17 +368,18 @@ struct MarkdownKeyboardToolbar: View {
     }
 
     @ViewBuilder
-    private var glassLayer: some View {
+    private func glassLayer(width: CGFloat) -> some View {
         if #available(iOS 26.0, *) {
             GlassEffectContainer(spacing: 12) {
                 Color.clear
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
+                    .frame(width: width, height: 56)
                     .glassEffect(.regular.interactive(), in: shape)
             }
+            .frame(width: width, height: 56)
         } else {
             shape
                 .fill(.ultraThinMaterial)
+                .frame(width: width, height: 56)
                 .overlay {
                     shape.stroke(
                         LinearGradient(
@@ -374,25 +408,27 @@ struct MarkdownKeyboardToolbar: View {
             expansion = 0
             contentOpacity = 0
             shapeOpacity = 0
-            sinkOffset = 12
+            sinkOffset = 10
         }
 
         animationTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(20))
+            try? await Task.sleep(for: .milliseconds(16))
             guard token == generation else { return }
 
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.8)) {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
                 shapeOpacity = 1
                 sinkOffset = 0
             }
 
-            try? await Task.sleep(for: .milliseconds(110))
+            // Let the droplet finish rising before the horizontal spread
+            // starts, otherwise both springs fight and the shape wobbles.
+            try? await Task.sleep(for: .milliseconds(140))
             guard token == generation else { return }
 
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.74)) {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
                 expansion = 1
             }
-            withAnimation(.easeOut(duration: 0.18).delay(0.12)) {
+            withAnimation(.easeOut(duration: 0.18).delay(0.16)) {
                 contentOpacity = 1
             }
         }
@@ -403,7 +439,7 @@ struct MarkdownKeyboardToolbar: View {
         let token = generation
         animationTask?.cancel()
 
-        withAnimation(.spring(response: 0.24, dampingFraction: 0.88)) {
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.9)) {
             expansion = 0
         }
         withAnimation(.easeOut(duration: 0.08)) {
@@ -411,15 +447,15 @@ struct MarkdownKeyboardToolbar: View {
         }
 
         animationTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(180))
+            try? await Task.sleep(for: .milliseconds(230))
             guard token == generation else { return }
 
-            withAnimation(.easeIn(duration: 0.12)) {
+            withAnimation(.easeIn(duration: 0.13)) {
                 sinkOffset = 14
                 shapeOpacity = 0
             }
 
-            try? await Task.sleep(for: .milliseconds(130))
+            try? await Task.sleep(for: .milliseconds(140))
             guard token == generation else { return }
             onDismissed()
         }

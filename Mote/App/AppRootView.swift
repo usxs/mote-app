@@ -79,6 +79,13 @@ private struct KeyboardDismissOnTapInstaller: UIViewRepresentable {
             _ gestureRecognizer: UIGestureRecognizer,
             shouldReceive touch: UITouch
         ) -> Bool {
+            // The floating markdown toolbar is not a text input. Let its
+            // buttons act without resigning the editor's first responder.
+            if let window = touch.window ?? gestureRecognizer.view?.window,
+               KeyboardToolbarHitArea.frame.contains(touch.location(in: window)) {
+                return false
+            }
+
             var current = touch.view
             while let view = current {
                 if view is UITextField || view is UITextView {
