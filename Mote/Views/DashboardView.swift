@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DashboardView: View {
     @EnvironmentObject private var session: SiteSessionStore
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject var model: DashboardViewModel
     @Binding var selectedTab: AppTab
 
@@ -10,10 +11,14 @@ struct DashboardView: View {
     @State private var showRebind = false
     @State private var rebindHaptic = 0
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12)
-    ]
+    private var columns: [GridItem] {
+        let count = horizontalSizeClass == .regular ? 4 : 2
+        return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
+    }
+
+    private var contentMaxWidth: CGFloat {
+        horizontalSizeClass == .regular ? 980 : 620
+    }
 
     var body: some View {
         NavigationStack {
@@ -37,7 +42,7 @@ struct DashboardView: View {
                     insightsSection
                     recentActivityCard
                 }
-                .frame(maxWidth: 620, alignment: .leading)
+                .frame(maxWidth: contentMaxWidth, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 92)

@@ -6326,7 +6326,103 @@
         }
       }
     },
-    "·": {}
+    "·": {},
+    "launch.loading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading site data…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载站点数据…"
+          }
+        }
+      }
+    },
+    "launch.loadingHint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncing site information and dashboard data"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在同步站点信息与仪表盘数据"
+          }
+        }
+      }
+    },
+    "launch.timeout": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading timed out. Check your connection and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载超时，请检查网络后重试。"
+          }
+        }
+      }
+    },
+    "launch.errorTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load site data"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载站点数据"
+          }
+        }
+      }
+    },
+    "launch.errorHint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dashboard stays hidden until your site is ready."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "站点准备完成前不会显示仪表盘。"
+          }
+        }
+      }
+    },
+    "launch.errorFallback": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't reach your site. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接到站点，请稍后重试。"
+          }
+        }
+      }
+    }
   },
   "version": "1.0"
 }

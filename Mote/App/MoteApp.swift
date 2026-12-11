@@ -14,9 +14,6 @@ struct MoteApp: App {
                 .environmentObject(session)
                 .tint(AppTheme.accent)
                 .foregroundStyle(AppTheme.textPrimary)
-                .task {
-                    await session.bootstrap()
-                }
         }
     }
 }

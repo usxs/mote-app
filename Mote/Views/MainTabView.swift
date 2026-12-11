@@ -11,7 +11,7 @@ enum AppTab: Hashable {
 struct MainTabView: View {
     @EnvironmentObject private var session: SiteSessionStore
     @State private var selectedTab: AppTab = .dashboard
-    @StateObject private var dashboard = DashboardViewModel()
+    @ObservedObject var dashboard: DashboardViewModel
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -52,10 +52,8 @@ struct MainTabView: View {
         .task {
             await dashboard.loadIfNeeded(using: session.apiClient)
         }
-        .onChange(of: session.site?.baseURL) { _, _ in
-            Task { await dashboard.reload(using: session.apiClient) }
-        }
         .onReceive(NotificationCenter.default.publisher(for: .moteAdminDataChanged)) { _ in
             Task { await dashboard.reload(using: session.apiClient) }
-        }    }
+        }
+    }
 }

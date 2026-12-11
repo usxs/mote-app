@@ -13,6 +13,8 @@ final class DashboardViewModel: ObservableObject {
     @Published private(set) var hasLoaded = false
     @Published private(set) var errorMessage: String?
 
+    private var loadGeneration = 0
+
     var pendingCommentCount: Int {
         Int(stats?.commentsPending ?? 0)
     }
@@ -22,34 +24,66 @@ final class DashboardViewModel: ObservableObject {
         await reload(using: client)
     }
 
-    func reload(using client: APIClient?) async {
-        guard let client, !isLoading else { return }
+    /// Invalidates any in-flight snapshot and clears the surface. The root view
+    /// calls this before gating a launch or a site switch, so stale values from
+    /// the previous site can never be rendered during the transition.
+    func reset() {
+        loadGeneration += 1
+        stats = nil
+        version = nil
+        system = nil
+        insights = nil
+        recentPosts = []
+        recentMoments = []
+        pendingComments = []
+        isLoading = false
+        hasLoaded = false
+        errorMessage = nil
+    }
 
+    func reload(using client: APIClient?) async {
+        guard let client else { return }
+
+        loadGeneration += 1
+        let generation = loadGeneration
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
 
         async let statsRequest = client.stats()
         async let insightsRequest = Self.fetchInsights(client)
         async let recentRequest = Self.fetchRecent(client)
 
+        defer {
+            if generation == loadGeneration {
+                isLoading = false
+            }
+        }
+
         do {
             let payload = try await statsRequest
+            guard generation == loadGeneration else { return }
             stats = payload.stats
             version = payload.version
             system = payload.system
-            hasLoaded = true
         } catch is CancellationError {
             return
         } catch {
+            guard generation == loadGeneration else { return }
             errorMessage = error.localizedDescription
+            return
         }
 
-        insights = await insightsRequest
+        // Optional panels are part of the first complete snapshot too. Mark
+        // the dashboard ready only after they settle, otherwise the shell can
+        // appear and then visibly pop in insights and recent activity.
+        let insightsValue = await insightsRequest
         let recent = await recentRequest
+        guard generation == loadGeneration else { return }
+        insights = insightsValue
         recentPosts = recent.posts
         recentMoments = recent.moments
         pendingComments = recent.comments
+        hasLoaded = true
     }
 
     private nonisolated static func fetchInsights(_ client: APIClient) async -> Insights? {

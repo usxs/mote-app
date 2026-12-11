@@ -7,6 +7,7 @@ final class SiteSessionStore: ObservableObject {
         case loading
         case unbound
         case bound
+        case failed(String)
     }
 
     @Published private(set) var phase: Phase = .loading
@@ -58,29 +59,43 @@ final class SiteSessionStore: ObservableObject {
         siteInfo?.logo
     }
 
-    func bootstrap() async {
-        guard !didBootstrap else { return }
+    func bootstrap(force: Bool = false) async {
+        guard force || !didBootstrap else { return }
         didBootstrap = true
+        phase = .loading
+        notice = nil
 
         guard let stored = KeychainService.loadSite() else {
+            site = nil
+            me = nil
+            siteInfo = nil
             phase = .unbound
             return
         }
 
         let client = APIClient(baseURL: stored.baseURL, apiKey: stored.apiKey)
         do {
-            let identity = try await client.me()
+            // Publish `.bound` only after both identity and site metadata are
+            // available. The dashboard is mounted after this phase change, so
+            // it never renders a host-name fallback during first paint.
+            async let identityRequest = client.me()
+            async let siteInfoRequest = client.siteInfo()
+            let (identity, info) = try await (identityRequest, siteInfoRequest)
+
             try validate(identity)
             site = stored
             me = identity
+            siteInfo = info.site
+            lastRefreshed = Date()
+            notice = nil
             phase = .bound
-            await loadSiteInfo(using: client)
         } catch let error as APIError where error.needsRebind {
             clearBinding(message: error.userMessage)
         } catch {
             site = stored
-            phase = .bound
-            notice = error.localizedDescription
+            me = nil
+            siteInfo = nil
+            phase = .failed(Self.message(for: error))
         }
     }
 
@@ -88,6 +103,7 @@ final class SiteSessionStore: ObservableObject {
         let client = APIClient(baseURL: payload.baseURL, apiKey: payload.apiKey)
         let identity = try await client.me()
         try validate(identity)
+        let info = try await client.siteInfo()
 
         let stored = StoredSite(baseURL: payload.baseURL, apiKey: payload.apiKey, boundAt: Date())
         do {
@@ -98,12 +114,13 @@ final class SiteSessionStore: ObservableObject {
 
         site = stored
         me = identity
-        siteInfo = nil
+        siteInfo = info.site
         notice = nil
-        phase = .bound
         lastRefreshed = Date()
 
-        await loadSiteInfo(using: client)
+        // BindView stays on screen until the site metadata is ready. The root
+        // view then gates the dashboard on its own first snapshot.
+        phase = .bound
     }
 
     func refresh() async {
@@ -184,6 +201,13 @@ final class SiteSessionStore: ObservableObject {
         } catch {
             notice = error.localizedDescription
         }
+    }
+
+    private static func message(for error: Error) -> String {
+        if let apiError = error as? APIError {
+            return apiError.userMessage
+        }
+        return error.localizedDescription
     }
 
     private func clearBinding(message: String?) {

@@ -1,53 +1,103 @@
-# Mote iOS
+# Mote 全平台客户端
 
 [中文](#中文) · [English](#english)
 
-<img src="Design/AppIcon/renders/orbit.png" width="96" align="right" alt="Mote iOS icon">
+<img src="Design/AppIcon/renders/orbit.png" width="96" align="right" alt="Mote icon">
 
-Mote 自托管博客的原生 iOS 管理端。单站点、竖屏、零第三方依赖，面向随时记录与移动端站点管理。
+Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API，零第三方网络依赖。
 
-**当前版本：0.1.7 (8)** · 最低 iOS 17.0 · Swift 6 · SwiftUI
+**当前版本：0.2.0 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
 <p align="center">
-  <img src="docs/screenshots/editor.png" width="240" alt="Markdown editor">
-  <img src="docs/screenshots/more.png" width="240" alt="More">
+  <img src="docs/screenshots/editor.png" width="240" alt="iOS Markdown editor">
+  <img src="docs/screenshots/more.png" width="240" alt="iOS More">
+  <img src="docs/screenshots/android-bind.png" width="240" alt="Android bind">
 </p>
 
 ## 中文
 
+### 平台支持
+
+| 平台 | 状态 | 说明 |
+| --- | --- | --- |
+| iPhone | Beta | iOS 17+，竖屏手机布局，原生键盘 Markdown 工具栏 |
+| iPadOS | Beta | 自适应宽屏布局、四列统计、横竖屏 |
+| iPhone Duo / 折叠屏 iPhone | Beta | 按可用宽度自适应，展开后自动使用宽屏布局 |
+| Android 手机 | Beta | Android 8.0+，Material 3 |
+| Android 折叠屏 / 平板 | Beta | 宽度 ≥ 620dp 或检测到分离式折痕时切换双栏 |
+| HarmonyOS | 暂未提供 | 当前环境没有 DevEco Studio / HarmonyOS SDK，按计划取消 |
+
+Android Beta 目前聚焦站点绑定、启动加载、仪表盘概览与最近文章；iOS/iPadOS 客户端保留完整的创作与管理能力。
+
 ### 功能
 
-- **扫码绑定**：VisionKit 扫描后台生成的二维码，校验 `GET /api/auth/me` 的 `scope == "write"` 后写入 Keychain；兼容 `mote://bind?url=...&key=...`，并提供手动输入兜底。
-- **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势和最近动态。
-- **内容创作**：文章分页与筛选、Markdown 编辑器、本地草稿、服务端渲染预览、封面与正文图片上传；全量更新时保留状态、发布时间与加密文章密文。
-- **瞬间**：快捷图文发布、本地搜索与状态筛选、多图网格与全屏预览、编辑与删除。
-- **评论审核**：待审核 / 已通过 / 垃圾 / 已拒绝筛选，左滑与详情页审核操作，Tab 待审核红点。
-- **媒体库**：缩略图网格、搜索与分页、相册选图转 JPEG 上传、详情、复制链接 / Markdown、删除。
-- **独立页面与导航**：页面编辑、分组与条目增删改、排序。
-- **App 信息**：版本、更新内容、更新提醒与 GitHub Release 检查。
+- **统一启动门控**：读取 Keychain / Android Keystore、校验站点、拉取仪表盘完整快照后才显示主界面；加载期间只显示品牌加载页，不渲染默认域名或半成品卡片。
+- **超时与重试**：5 秒未完成时进入错误页，可手动重试；网络失败不会在中途闪现旧数据。
+- **扫码绑定**：VisionKit / CameraX 扫描后台生成的二维码，校验 `GET /api/auth/me` 的 `scope == "write"` 后加密保存；兼容 `mote://bind?url=...&key=...` 与手动输入。
+- **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势、最近动态；iPad 与 Android 折叠屏使用自适应双栏 / 多列。
+- **内容创作（iOS / iPadOS）**：文章分页筛选、Markdown 编辑器、本地草稿、服务端渲染预览、封面与正文图片上传。
+- **瞬间 / 评论 / 媒体 / 页面 / 导航（iOS / iPadOS）**：完整移动端管理流程。
+- **启动快照保护**：App 进入后台时覆盖为品牌奶油色，避免系统启动快照泄露旧页面或造成冷启动闪烁。
+
+### 下载
+
+从 [Releases](https://github.com/usxs/mote-app/releases/latest) 下载：
+
+- `Mote-0.2.0-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
+- `Mote-Android-0.2.0-beta.1.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
+- `Mote-0.2.0-source.zip`：双端源码快照。
+- `SHA256SUMS-0.2.0.txt`：校验和。
+
+#### iOS / iPadOS
+
+未签名 IPA 不包含开发者证书，需要：
+
+1. 使用 Sideloadly / AltStore 等工具，以你自己的 Apple ID 重签；或
+2. 使用 Xcode 打开源码，在 `Signing & Capabilities` 中选择 Team 后真机运行。
+
+#### Android
+
+1. 允许浏览器或文件管理器“安装未知应用”。
+2. 安装 APK；如系统提示“Play Protect 未知来源”，选择仍要安装。
+3. 输入站点地址与后台生成的 `msk_` 写入 Key。
+
+> Release APK 使用 debug key 签名，仅用于 Beta 侧载，不适合直接上架。
+
+### 冷启动数据流
+
+iOS 与 Android 都采用同一套状态机：
+
+```text
+启动
+  → loading（品牌加载页，不挂载主界面）
+  → 读取本地凭据
+      ├─ 无凭据 → unbound（绑定页）
+      └─ 有凭据 → 校验 me + site + 完整仪表盘快照
+            ├─ 全部成功 → ready（淡入主界面）
+            └─ 超时 / 失败 → error（重试或解绑）
+```
+
+关键约束：
+
+- `dashboard.hasLoaded` 只在 `stats`、`insights`、最近文章 / 瞬间 / 评论全部落定后置为 `true`。
+- `AppRootView` 在 `hasLoaded == false` 时只渲染加载页，不挂载 `MainTabView`。
+- 重试与切换站点会递增 generation，旧请求即使晚到也不能写回新页面。
+- iOS 启动屏只保留 `#F7F4EE` 背景，避免默认卡片或旧页面快照；SwiftUI 加载页再显示品牌图标、旋转弧线与提示文案。
 
 ### 安全
 
-- API Key 仅保存在系统 Keychain，不写入 `UserDefaults`，也不参与日志输出。
+- iOS API Key 仅保存在系统 Keychain；Android 使用 Android Keystore AES-GCM 加密后保存在私有 SharedPreferences。
 - 绑定二维码等同于超级管理员凭证。每次生成都会创建新的 `write` Key，明文只展示一次。
-- 绑定前必须调用 `GET /api/auth/me` 校验 `authenticated == true` 与 `scope == "write"`，通过后才写入 Keychain。
-- 解绑只清除本机 Keychain；服务端对应的 API Key 仍需在后台手动删除。
+- 绑定前必须校验 `authenticated == true` 与 `scope == "write"`。
+- 解绑只清除本机凭据；服务端对应的 API Key 仍需在后台手动删除。
 - 私有站点媒体通过带 `X-API-Key` 的 `URLRequest` 加载，不使用无法附加 Header 的 `AsyncImage`。
+- Android Release 仅允许 HTTPS；debug 构建才放行局域网 HTTP。
 
-### 安装
+### 构建
 
-#### 从 Release 安装
-
-下载 `Mote-0.1.7-unsigned.ipa`。该构建**未签名**，不包含任何开发者证书，需要自行签名后安装：
-
-1. 使用 Sideloadly / AltStore 等工具，以你自己的 Apple ID 重签；或
-2. 使用 Xcode 打开源码，在 `Signing & Capabilities` 中选择你的 Team，连接 iPhone 后运行。
-
-> 未签名 IPA 无法直接双击安装，这是 iOS 的签名机制决定的。
-
-#### 从源码构建
+#### iOS / iPadOS
 
 ```bash
 xcodebuild -project Mote.xcodeproj \
@@ -57,108 +107,120 @@ xcodebuild -project Mote.xcodeproj \
   -derivedDataPath build build
 ```
 
-真机运行请在 Xcode 中配置 Team。工程仅使用 Apple 原生框架：SwiftUI、Swift Charts、VisionKit、PhotosUI、WebKit。
+#### Android
 
-### 绑定站点
+```bash
+cd android
+./gradlew assembleRelease
+```
 
-1. 启动 Mote 服务端并登录后台。
-2. 打开「系统 → 移动端 App」，生成绑定二维码。
-3. App 首次启动时扫码，或使用“手动输入站点与 Key”。
-4. 绑定成功后，站点信息会写入 Keychain，后续启动自动恢复。
-
-局域网 HTTP 调试已通过 `NSAppTransportSecurity.NSAllowsLocalNetworking = YES` 放行；公网部署请使用 HTTPS。
+需要 JDK 17、Android SDK 35。产物位于 `android/app/build/outputs/apk/release/app-release.apk`。
 
 ### 主题
 
 - 浅色：背景 `#FAF6F0`，卡片 `#FFFFFF`，强调色 `#9B3520`，正文 `#1F1D1B`，分割线 `#EAE2D6`。
 - 深色：背景 `#161513`，卡片 `#22201D`，强调色 `#EFA078`，正文 `#F4EFE6`，分割线 `#2E2B27`。
-- 颜色集中在 `Mote/Theme/AppTheme.swift`，由动态 `UIColor` 自动适配深浅色；Tab、导航、按钮、卡片、状态标签与 Markdown 预览共用同一套变量。
+- 启动页使用 `#F7F4EE`。
 
 ### 目录
 
 ```text
 Mote.xcodeproj
-Mote/
-  App/            应用入口与根视图
-  Models/         Response DTO、Request DTO 与会话模型
-  Services/       APIClient、Keychain、二维码解析、图片处理、草稿存储
-  ViewModels/     绑定、仪表盘、内容、瞬间、评论、媒体、页面、导航
-  Views/          绑定、仪表盘、内容/编辑器、瞬间、评论、媒体、页面、导航、更多
-  Theme/          暖纸张 + 陶土红动态主题与通用组件
-  Assets.xcassets AppIcon 与 AccentColor
-Support/          Info.plist 与本地化
-Design/AppIcon/   AppIcon 概念、源文件与成品
+Mote/                  iOS / iPadOS SwiftUI 客户端
+  App/                 应用入口、启动门控与根视图
+  Models/              Response DTO、Request DTO 与会话模型
+  Services/            APIClient、Keychain、二维码解析、图片处理、草稿存储
+  ViewModels/          绑定、仪表盘、内容、瞬间、评论、媒体、页面、导航
+  Views/               绑定、仪表盘、内容/编辑器、瞬间、评论、媒体、页面、导航、更多
+  Theme/               暖纸张 + 陶土红动态主题与通用组件
+  Assets.xcassets      AppIcon、LaunchLogo 与 AccentColor
+Support/               Info.plist 与本地化
+android/               Android Jetpack Compose 客户端
+  app/src/main/java/com/usxs/mote/android/
+    data/              MoteApi、SessionStore（Keystore AES-GCM）
+    ui/theme/          MoteTheme
+Design/AppIcon/        AppIcon 概念、源文件与成品
 ```
 
 ### 版本
 
-- `0.1.7`：移除仪表盘快捷操作区，精简首屏内容；键盘 Markdown 工具栏恢复更明显的液态玻璃质感，增加玻璃高光描边与柔和投影，并继续使用原生 Liquid Glass / 超薄材质降级、自定义“更多”菜单和横向展开动画。
-- `0.1.6`：进一步完善键盘液态玻璃工具栏：底部指针改为更尖的水滴，修正玻璃层宽度未参与布局导致的弹出跳变，重新分配“先浮起水滴、再横向铺展”的两段弹簧；同时修复点击工具栏按钮会误收键盘、导致图片选择弹窗不出现的问题。H1/H2、加粗、斜体、链接、图片、引用、列表及“更多”菜单功能保持不变。
-- `0.1.5`：键盘 Markdown 工具栏升级为 iOS 液态玻璃风格，聚焦时从键盘上方正中冒出水滴并横向铺展，失焦时收拢成水滴后沉入键盘；iOS 26 使用原生 Liquid Glass，低版本降级为超薄材质，并加入按压缩放与轻触觉反馈。同步优化「重新绑定站点」弹窗的间距、文案与双胶囊按钮。
-- `0.1.4`：重写文章正文编辑器为原生 SwiftUI TextEditor，恢复 iOS 原生键盘上方的 Markdown 快捷键浮层；H1/H2、加粗、斜体、链接、图片、引用、列表直接显示，行内代码、代码块、撤销/重做收进“更多”菜单，避免按钮被屏幕边缘裁切。
-- `0.1.3`：修复瞬间页超宽图片撑破卡片的问题；文章编辑器正文恢复 Markdown 快捷键工具栏（H1/H2、加粗、斜体、链接、图片、行内代码、代码块、引用、列表、撤销/重做）；支持点击输入框外的任意位置收起键盘，并完善列表与编辑页的滚动收键盘体验；精简绑定页布局并重新平衡页面留白。
-- `0.1.2`：扫码绑定成功后自动关闭扫码页；绑定请求上报设备型号与系统版本，配合服务端 v0.6.1 查看设备 IP、最近访问时间并一键移除。
-- `0.1.1`：App 内外 Logo 统一使用同一套「暖纸张 + 陶土红 orbit」图形，并为 AppIcon 去除 alpha 通道。
-- `0.1.0`：首个公开版本，覆盖仪表盘、内容/瞬间创作、Markdown 预览、媒体库、评论审核、独立页面与导航管理。
+- `0.2.0`：全平台 Beta。新增 Android / 折叠屏客户端与 iPadOS 自适应布局；iOS 与 Android 均加入“加载完成前不挂载主界面”的启动门控、5 秒超时、完整快照判定、启动快照保护与错误重试；iPad 支持四列统计与横屏；Android 支持宽度 / 折痕驱动的双栏。
+- `0.1.7`：移除仪表盘快捷操作区，精简首屏内容；键盘 Markdown 工具栏恢复更明显的液态玻璃质感，增加玻璃高光描边与柔和投影。
+- `0.1.6`：进一步完善键盘液态玻璃工具栏：底部指针改为更尖的水滴，修正玻璃层宽度未参与布局导致的弹出跳变；修复点击工具栏按钮误收键盘、图片选择弹窗不出现的问题。
+- `0.1.5`：键盘 Markdown 工具栏升级为 iOS 液态玻璃风格。
+- `0.1.4`：文章正文编辑器改为原生 SwiftUI TextEditor，恢复键盘上方 Markdown 快捷键。
+- `0.1.3`：修复瞬间页超宽图片撑破卡片；支持点击输入框外收起键盘。
+- `0.1.2`：扫码绑定成功后自动关闭扫码页；绑定请求上报设备型号与系统版本。
+- `0.1.1`：统一 App 内外 Logo，AppIcon 去除 alpha 通道。
+- `0.1.0`：首个 iOS 公开版本。
 - Release 页面：<https://github.com/usxs/mote-app/releases>
 
 ## English
 
 ### Overview
 
-A native iOS admin app for self-hosted [Mote](https://github.com/usxs/mote) blogs. Single-site, portrait-only, built with SwiftUI and Swift 6, with zero third-party dependencies.
+Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API and ship zero third-party networking dependencies.
 
-**Version 0.1.7 (8)** · iOS 17.0+ · Swift 6 · SwiftUI
+**Version 0.2.0 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
-### Features
+### Platforms
 
-- **QR pairing** with VisionKit, validated against `GET /api/auth/me` (`scope == "write"`) and stored in the Keychain. Supports `mote://bind?url=...&key=...` and manual entry.
-- **Dashboard** with site status, content metrics, publishing insights, and recent activity.
-- **Posts**: paginated filtering, Markdown editor, local drafts, server-rendered preview, cover/body image upload, and full-update safety (status, publish date, encrypted content preserved).
-- **Moments**: quick text/image publishing, local search and status filters, multi-image grid, full-screen preview, edit and delete.
-- **Comments**: pending/approved/spam/rejected filters, swipe actions, detail moderation sheet, and a pending badge.
-- **Media library**: thumbnail grid, search and pagination, photo-to-JPEG upload, details, copy link/Markdown, delete.
-- **Pages & navigation**: page editing, nav group/item CRUD, and reordering.
-- **App info**: version, release notes, update reminders, and GitHub Release check.
+| Platform | Status | Notes |
+| --- | --- | --- |
+| iPhone | Beta | iOS 17+, native Liquid Glass Markdown keyboard toolbar |
+| iPadOS | Beta | Adaptive wide layout, four-column metrics, portrait + landscape |
+| iPhone Duo / foldable iPhone | Beta | Responds to available width; wide layout when unfolded |
+| Android phones | Beta | Android 8.0+, Material 3 |
+| Android foldables / tablets | Beta | Two-pane layout at ≥ 620dp or when a separating fold is present |
+| HarmonyOS | Not available | No DevEco Studio / HarmonyOS SDK in the build environment; cancelled by design |
 
-### Security
+The Android beta currently focuses on pairing, launch gating, dashboard overview, and recent posts. The iOS/iPadOS client includes the full authoring and management workflow.
 
-- API keys live in the system Keychain only; never in `UserDefaults` or logs.
-- A pairing QR code is equivalent to a super-admin credential. Each generation creates a new write-scoped API key, shown once.
-- The app verifies `authenticated == true` and `scope == "write"` via `GET /api/auth/me` before storing the key.
-- Unbinding clears local Keychain data only; revoke the server-side key in Mote separately.
-- Private-site media is loaded with an authorized `URLRequest`; `AsyncImage` is intentionally not used.
+### Highlights
 
-### Installation
+- **Launch gate:** credentials, site metadata, and the complete dashboard snapshot must be ready before the main UI mounts. No default hostname or half-filled cards are rendered during loading.
+- **Timeout + retry:** a 5-second deadline shows a retry screen instead of flashing stale content.
+- **Pairing:** QR scan with `GET /api/auth/me` scope validation, Keychain on Apple platforms, Android Keystore AES-GCM on Android.
+- **Adaptive layout:** iPad four-column metrics and landscape; Android two-pane layout driven by width or a separating fold.
+- **Snapshot privacy:** the app covers itself with the brand canvas when backgrounded, so launch snapshots never expose an old screen.
 
-Download `Mote-0.1.7-unsigned.ipa` from the Releases page. The build is **unsigned** and contains no developer certificate. Re-sign it with your Apple ID using Sideloadly/AltStore, or build from source with your Xcode team configured.
+### Downloads
+
+From [Releases](https://github.com/usxs/mote-app/releases/latest):
+
+- `Mote-0.2.0-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
+- `Mote-Android-0.2.0-beta.1.apk` — debug-signed Android beta for sideloading.
+- `Mote-0.2.0-source.zip` — source snapshot for both clients.
+- `SHA256SUMS-0.2.0.txt` — checksums.
+
+### Build
 
 ```bash
+# iOS / iPadOS
 xcodebuild -project Mote.xcodeproj \
   -scheme Mote \
   -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath build build
+
+# Android
+cd android
+./gradlew assembleRelease
 ```
 
-### Pairing
-
-1. Start the Mote server and open the admin UI.
-2. Go to “System → Mobile App” and generate a pairing QR code.
-3. Scan it on first launch, or use “Enter site URL and API key”.
-4. The site and key are stored in the Keychain and restored on subsequent launches.
+Android requires JDK 17 and Android SDK 35.
 
 ### Theme
 
 - Light: canvas `#FAF6F0`, card `#FFFFFF`, accent `#9B3520`, text `#1F1D1B`, separator `#EAE2D6`.
 - Dark: canvas `#161513`, card `#22201D`, accent `#EFA078`, text `#F4EFE6`, separator `#2E2B27`.
-- All tokens live in `Mote/Theme/AppTheme.swift` and adapt automatically.
+- Launch screen: `#F7F4EE`.
 
 ### Structure
 
-`Mote/App`, `Mote/Models`, `Mote/Services`, `Mote/ViewModels`, `Mote/Views`, `Mote/Theme`, `Support`, and `Design/AppIcon`.
+`Mote/` contains the SwiftUI client (`App`, `Models`, `Services`, `ViewModels`, `Views`, `Theme`, `Assets.xcassets`), `Support/` holds Info.plist and localizations, and `android/` contains the Compose client with `data/` (API + encrypted session store), `ui/theme/`, and the dashboard/bind UI.
 
 ### Releases
 

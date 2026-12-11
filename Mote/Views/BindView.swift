@@ -49,6 +49,14 @@ struct BindView: View {
                 onBound?()
             }
         }
+        .onOpenURL { url in
+            guard !viewModel.isBusy else { return }
+            Task {
+                if await viewModel.bind(rawPayload: url.absoluteString, session: session) == nil {
+                    onBound?()
+                }
+            }
+        }
     }
 
     private var headlineKey: LocalizedStringKey {
