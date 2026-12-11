@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,14 +67,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -94,7 +94,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val BETA_VERSION = "0.2.0-beta.1"
+private const val BETA_VERSION = "0.2.1-beta.1"
 
 @Composable
 fun MoteApp(windowLayoutInfo: WindowLayoutInfo) {
@@ -132,30 +132,14 @@ fun MoteApp(windowLayoutInfo: WindowLayoutInfo) {
 
 @Composable
 private fun MoteLogo(size: Int = 72) {
-    val accent = MoteAccent
-    val cream = Color(0xFFFAF6F0)
-    Canvas(modifier = Modifier.size(size.dp)) {
-        val side = this.size.minDimension
-        drawRoundRect(
-            color = accent,
-            cornerRadius = CornerRadius(side * 0.25f, side * 0.25f),
-            size = Size(side, side),
-        )
-        drawCircle(
-            color = cream,
-            radius = side * 0.105f,
-            center = Offset(side * 0.5f, side * 0.5f),
-        )
-        drawArc(
-            color = cream,
-            startAngle = -62f,
-            sweepAngle = 224f,
-            useCenter = false,
-            topLeft = Offset(side * 0.205f, side * 0.205f),
-            size = Size(side * 0.59f, side * 0.59f),
-            style = Stroke(width = side * 0.055f, cap = StrokeCap.Round),
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.mote_logo),
+        contentDescription = null,
+        modifier = Modifier
+            .size(size.dp)
+            .clip(RoundedCornerShape(size.dp * 0.235f)),
+        contentScale = ContentScale.Fit,
+    )
 }
 
 @Composable
@@ -410,12 +394,6 @@ private fun BindScreen(
                 fontSize = 11.sp,
                 lineHeight = 17.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(28.dp))
-            Text(
-                text = "iOS · iPadOS · Android · HarmonyOS 暂停",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
             )
         }
     }
