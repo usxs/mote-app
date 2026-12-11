@@ -3,12 +3,13 @@ package com.usxs.mote.android
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.usxs.mote.android.data.BindPayload
 import com.usxs.mote.android.data.DashboardSnapshot
 import com.usxs.mote.android.data.MoteApi
 import com.usxs.mote.android.data.MoteApiException
+import com.usxs.mote.android.data.MoteQrPayload
 import com.usxs.mote.android.data.Session
 import com.usxs.mote.android.data.SessionStore
-import com.usxs.mote.android.data.normalizedBaseUrl
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,8 +41,8 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
     private val _bindState = MutableStateFlow(BindState())
     val bindState: StateFlow<BindState> = _bindState.asStateFlow()
 
-    private val _postsRefreshing = MutableStateFlow(false)
-    val postsRefreshing: StateFlow<Boolean> = _postsRefreshing.asStateFlow()
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
     private var bootJob: Job? = null
     private var started = false
@@ -54,7 +55,6 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
 
     fun reload() {
         bootJob?.cancel()
-        _bindState.value = BindState()
         bootJob = viewModelScope.launch {
             _screen.value = ScreenState.Loading
             val session = store.load()
@@ -81,32 +81,43 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun bind(rawUrl: String, rawKey: String) {
+    fun bind(rawPayload: String) {
         if (_bindState.value.busy) return
-        val baseUrl = normalizedBaseUrl(rawUrl)
-        if (baseUrl == null) {
-            _bindState.value = BindState(error = "请输入有效的站点地址。")
+        val payload = try {
+            MoteQrPayload.parse(rawPayload)
+        } catch (error: MoteApiException) {
+            _bindState.value = BindState(error = error.message ?: "二维码无法识别。")
             return
         }
-        val key = rawKey.trim()
-        if (!key.startsWith("msk_") || key.length < 20) {
-            _bindState.value = BindState(error = "请输入后台生成的写入 Key。")
-            return
-        }
+        bind(payload)
+    }
 
+    fun bindManually(rawUrl: String, rawKey: String) {
+        if (_bindState.value.busy) return
+        val payload = try {
+            MoteQrPayload.make(rawUrl, rawKey)
+        } catch (error: MoteApiException) {
+            _bindState.value = BindState(error = error.message ?: "绑定信息不正确。")
+            return
+        }
+        bind(payload)
+    }
+
+    private fun bind(payload: BindPayload) {
+        if (_bindState.value.busy) return
         _bindState.value = BindState(busy = true)
         viewModelScope.launch {
             try {
-                val api = MoteApi(baseUrl, key)
+                val api = MoteApi(payload.baseUrl, payload.apiKey)
                 val me = api.me()
                 if (!me.optBoolean("authenticated")) {
                     throw MoteApiException("认证失败，请检查站点与 Key。")
                 }
                 if (me.optString("scope") != "write") {
-                    throw MoteApiException("该 Key 只有只读权限。")
+                    throw MoteApiException("该 Key 只有只读权限，请使用写入权限的 Key。")
                 }
                 api.siteInfo()
-                val session = Session(baseUrl, key)
+                val session = Session(payload.baseUrl, payload.apiKey)
                 store.save(session)
                 _bindState.value = BindState()
                 _screen.value = ScreenState.Loading
@@ -115,6 +126,37 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
                 _bindState.value = BindState(error = error.message ?: "绑定失败。")
             } catch (error: Exception) {
                 _bindState.value = BindState(error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun clearBindError() {
+        if (!_bindState.value.busy && _bindState.value.error != null) {
+            _bindState.value = BindState()
+        }
+    }
+
+    fun unbind() {
+        store.clear()
+        _screen.value = ScreenState.Unbound
+        _bindState.value = BindState()
+    }
+
+    fun refresh() {
+        val ready = _screen.value as? ScreenState.Ready ?: return
+        if (_refreshing.value) return
+        _refreshing.value = true
+        viewModelScope.launch {
+            try {
+                val snapshot = withTimeout(5_000) {
+                    MoteApi(ready.session.baseUrl, ready.session.apiKey).loadDashboard()
+                }
+                _screen.value = ScreenState.Ready(ready.session, snapshot)
+            } catch (error: Exception) {
+                // Keep the complete snapshot visible; refresh never replaces it with a half page.
+                _bindState.value = BindState(error = friendlyNetworkError(error))
+            } finally {
+                _refreshing.value = false
             }
         }
     }
@@ -133,28 +175,6 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
             raw.contains("SSL", ignoreCase = true) || raw.contains("certificate", ignoreCase = true) ->
                 "无法建立安全连接，请检查站点 HTTPS 证书。"
             else -> "无法连接站点，请检查地址与网络后重试。"
-        }
-    }
-
-    fun unbind() {
-        store.clear()
-        _screen.value = ScreenState.Unbound
-        _bindState.value = BindState()
-    }
-
-    fun refreshPosts() {
-        val ready = _screen.value as? ScreenState.Ready ?: return
-        if (_postsRefreshing.value) return
-        _postsRefreshing.value = true
-        viewModelScope.launch {
-            try {
-                val posts = MoteApi(ready.session.baseUrl, ready.session.apiKey).recentPosts()
-                _screen.value = ready.copy(snapshot = ready.snapshot.copy(posts = posts))
-            } catch (_: Exception) {
-                // Keep the last complete snapshot; a failed refresh never blanks the list.
-            } finally {
-                _postsRefreshing.value = false
-            }
         }
     }
 }

@@ -6,7 +6,7 @@
 
 Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API，零第三方网络依赖。
 
-**当前版本：0.2.1 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**当前版本：0.2.2 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
@@ -15,6 +15,7 @@ Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI
   <img src="docs/screenshots/more.png" width="220" alt="iOS More">
   <img src="docs/screenshots/android-bind.png" width="220" alt="Android bind">
   <img src="docs/screenshots/android-dashboard.png" width="220" alt="Android dashboard">
+  <img src="docs/screenshots/android-wide.png" width="320" alt="Android foldable dashboard">
 </p>
 
 ## 中文
@@ -27,17 +28,17 @@ Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI
 | iPadOS | Beta | 自适应宽屏布局、四列统计、横竖屏 |
 | iPhone Duo / 折叠屏 iPhone | Beta | 按可用宽度自适应，展开后自动使用宽屏布局 |
 | Android 手机 | Beta | Android 8.0+，Material 3 |
-| Android 折叠屏 / 平板 | Beta | 宽度 ≥ 620dp 或检测到分离式折痕时切换双栏 |
+| Android 折叠屏 / 平板 | Beta | 宽度 ≥ 620dp 或检测到分离式折痕时切换侧栏 + 多列 |
 | HarmonyOS | 暂未提供 | 当前环境没有 DevEco Studio / HarmonyOS SDK，按计划取消 |
 
-Android Beta 目前聚焦站点绑定、启动加载、仪表盘概览与最近文章；iOS/iPadOS 客户端保留完整的创作与管理能力。
+Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定、启动门控、概览仪表盘、五项底栏与详情页；折叠屏按宽度和折痕自动切换单栏 / 侧栏多列。HarmonyOS 因当前环境没有 DevEco Studio / HarmonyOS SDK，按计划取消。
 
 ### 功能
 
 - **统一启动门控**：读取 Keychain / Android Keystore、校验站点、拉取仪表盘完整快照后才显示主界面；加载期间只显示品牌加载页，不渲染默认域名或半成品卡片。
 - **超时与重试**：5 秒未完成时进入错误页，可手动重试；网络失败不会在中途闪现旧数据。
 - **扫码绑定**：VisionKit / CameraX 扫描后台生成的二维码，校验 `GET /api/auth/me` 的 `scope == "write"` 后加密保存；兼容 `mote://bind?url=...&key=...` 与手动输入。
-- **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势、最近动态；iPad 与 Android 折叠屏使用自适应双栏 / 多列。
+- **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势、最近动态；iPad 与 Android 折叠屏使用自适应侧栏 + 多列。
 - **内容创作（iOS / iPadOS）**：文章分页筛选、Markdown 编辑器、本地草稿、服务端渲染预览、封面与正文图片上传。
 - **瞬间 / 评论 / 媒体 / 页面 / 导航（iOS / iPadOS）**：完整移动端管理流程。
 - **启动快照保护**：App 进入后台时覆盖为品牌奶油色，避免系统启动快照泄露旧页面或造成冷启动闪烁。
@@ -46,10 +47,10 @@ Android Beta 目前聚焦站点绑定、启动加载、仪表盘概览与最近�
 
 从 [Releases](https://github.com/usxs/mote-app/releases/latest) 下载：
 
-- `Mote-0.2.1-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
-- `Mote-Android-0.2.1-beta.1.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
-- `Mote-0.2.1-source.zip`：双端源码快照。
-- `SHA256SUMS-0.2.1.txt`：校验和。
+- `Mote-0.2.2-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
+- `Mote-Android-0.2.2-beta.1.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
+- `Mote-0.2.2-source.zip`：双端源码快照。
+- `SHA256SUMS-0.2.2.txt`：校验和。
 
 #### iOS / iPadOS
 
@@ -62,7 +63,7 @@ Android Beta 目前聚焦站点绑定、启动加载、仪表盘概览与最近�
 
 1. 允许浏览器或文件管理器“安装未知应用”。
 2. 安装 APK；如系统提示“Play Protect 未知来源”，选择仍要安装。
-3. 输入站点地址与后台生成的 `msk_` 写入 Key。
+3. 扫描后台生成的绑定二维码，或手动输入站点地址与 `msk_` 写入 Key。
 
 > Release APK 使用 debug key 签名，仅用于 Beta 侧载，不适合直接上架。
 
@@ -145,6 +146,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.2.2`：Android 端按 iOS 端完整移植绑定流程、五项底栏、仪表盘、内容 / 瞬间 / 评论页面与视觉语言；新增 CameraX + ZXing 扫码与深链绑定。
 - `0.2.1`：Android 端统一使用 iOS 品牌图标，移除绑定页底部多余的平台文案；更新 Android 截图与全平台说明。
 - `0.2.0`：全平台 Beta。新增 Android / 折叠屏客户端与 iPadOS 自适应布局；iOS 与 Android 均加入“加载完成前不挂载主界面”的启动门控、5 秒超时、完整快照判定、启动快照保护与错误重试；iPad 支持四列统计与横屏；Android 支持宽度 / 折痕驱动的双栏。
 - `0.1.7`：移除仪表盘快捷操作区，精简首屏内容；键盘 Markdown 工具栏恢复更明显的液态玻璃质感，增加玻璃高光描边与柔和投影。
@@ -163,7 +165,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API and ship zero third-party networking dependencies.
 
-**Version 0.2.1 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**Version 0.2.2 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
@@ -175,10 +177,10 @@ Native multi-platform admin clients for self-hosted [Mote](https://github.com/us
 | iPadOS | Beta | Adaptive wide layout, four-column metrics, portrait + landscape |
 | iPhone Duo / foldable iPhone | Beta | Responds to available width; wide layout when unfolded |
 | Android phones | Beta | Android 8.0+, Material 3 |
-| Android foldables / tablets | Beta | Two-pane layout at ≥ 620dp or when a separating fold is present |
+| Android foldables / tablets | Beta | Sidebar + multi-column layout at ≥ 620dp or when a separating fold is present |
 | HarmonyOS | Not available | No DevEco Studio / HarmonyOS SDK in the build environment; cancelled by design |
 
-The Android beta currently focuses on pairing, launch gating, dashboard overview, and recent posts. The iOS/iPadOS client includes the full authoring and management workflow.
+The Android client mirrors the iOS information architecture and visual system: QR-first pairing, launch gating, the overview dashboard, a five-tab bottom bar, and content/moments/comments detail pages. Foldables switch between compact and sidebar + multi-column layouts from the current width and hinge state. Authoring remains iOS/iPadOS-only in this beta.
 
 ### Highlights
 
@@ -192,10 +194,10 @@ The Android beta currently focuses on pairing, launch gating, dashboard overview
 
 From [Releases](https://github.com/usxs/mote-app/releases/latest):
 
-- `Mote-0.2.1-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
-- `Mote-Android-0.2.1-beta.1.apk` — debug-signed Android beta for sideloading.
-- `Mote-0.2.1-source.zip` — source snapshot for both clients.
-- `SHA256SUMS-0.2.1.txt` — checksums.
+- `Mote-0.2.2-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
+- `Mote-Android-0.2.2-beta.1.apk` — debug-signed Android beta for sideloading.
+- `Mote-0.2.2-source.zip` — source snapshot for both clients.
+- `SHA256SUMS-0.2.2.txt` — checksums.
 
 ### Build
 
@@ -222,6 +224,7 @@ Android requires JDK 17 and Android SDK 35.
 
 ### Changelog
 
+- `0.2.2` — Ported the iOS pairing flow, five-tab shell, dashboard, content/moments/comments pages, and visual language to Android; added CameraX + ZXing QR scanning and deep-link pairing.
 - `0.2.1` — Unified the Android brand mark with the iOS AppIcon and removed the extra platform footer from the Android pairing screen; refreshed Android screenshots.
 - `0.2.0` — Multi-platform beta: Android foldable client, iPadOS adaptive layout, launch gating on both platforms, 5-second timeout, full-snapshot readiness, and snapshot privacy.
 

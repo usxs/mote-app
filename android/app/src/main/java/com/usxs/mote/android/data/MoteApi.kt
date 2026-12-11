@@ -8,7 +8,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLDecoder
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class Session(val baseUrl: String, val apiKey: String)
 
@@ -16,6 +20,8 @@ data class Site(
     val title: String,
     val description: String?,
     val siteUrl: String?,
+    val logo: String?,
+    val isPrivate: Boolean,
 )
 
 data class Stats(
@@ -37,14 +43,85 @@ data class PostSummary(
     val updatedAt: Long,
 )
 
+data class MomentSummary(
+    val id: Long,
+    val content: String,
+    val createdAt: Long,
+)
+
+data class CommentSummary(
+    val id: Long,
+    val postTitle: String?,
+    val name: String,
+    val content: String,
+    val status: String,
+    val createdAt: Long,
+)
+
+data class MonthlyCount(val month: String, val count: Long)
+
+data class RankedPost(val id: Long, val title: String, val views: Long)
+
+data class CountItem(val name: String, val count: Long)
+
+data class Insights(
+    val words: Long,
+    val views: Long,
+    val monthly: List<MonthlyCount>,
+    val topPosts: List<RankedPost>,
+    val categories: List<CountItem>,
+    val tags: List<CountItem>,
+)
+
 data class DashboardSnapshot(
     val site: Site,
     val stats: Stats,
     val version: String?,
     val posts: List<PostSummary>,
+    val moments: List<MomentSummary>,
+    val comments: List<CommentSummary>,
+    val insights: Insights?,
+    val loadedAt: Long = System.currentTimeMillis() / 1000,
 )
 
+data class BindPayload(val baseUrl: String, val apiKey: String)
+
 class MoteApiException(message: String) : Exception(message)
+
+object MoteQrPayload {
+    fun parse(raw: String): BindPayload {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) throw MoteApiException("没有识别到二维码内容。")
+
+        val url: String
+        val key: String
+        if (trimmed.startsWith("{")) {
+            val json = runCatching { JSONObject(trimmed) }.getOrElse {
+                throw MoteApiException("二维码内容格式不正确。")
+            }
+            url = json.optString("url")
+            key = json.optString("key")
+        } else {
+            val uri = runCatching { android.net.Uri.parse(trimmed) }.getOrNull()
+            if (uri?.scheme?.lowercase() != "mote" || uri.host?.lowercase() != "bind") {
+                throw MoteApiException("这不是 Mote 的绑定二维码。")
+            }
+            url = uri.getQueryParameter("url").orEmpty()
+            key = uri.getQueryParameter("key").orEmpty()
+        }
+        return make(url, key)
+    }
+
+    fun make(rawUrl: String, rawKey: String): BindPayload {
+        val baseUrl = normalizedBaseUrl(rawUrl)
+            ?: throw MoteApiException("请输入有效的站点地址。")
+        val key = rawKey.trim()
+        if (!key.startsWith("msk_") || key.length < 20) {
+            throw MoteApiException("请输入后台生成的写入 Key。")
+        }
+        return BindPayload(baseUrl, key)
+    }
+}
 
 class MoteApi(
     private val baseUrl: String,
@@ -54,9 +131,18 @@ class MoteApi(
         val meRequest = async(Dispatchers.IO) { me() }
         val siteRequest = async(Dispatchers.IO) { siteInfo() }
         val statsRequest = async(Dispatchers.IO) { statsPayload() }
+        val insightsRequest = async(Dispatchers.IO) { runCatching { insightsPayload() }.getOrNull() }
+        val postsRequest = async(Dispatchers.IO) { runCatching { recentPosts() }.getOrDefault(emptyList()) }
+        val momentsRequest = async(Dispatchers.IO) { runCatching { recentMoments() }.getOrDefault(emptyList()) }
+        val commentsRequest = async(Dispatchers.IO) { runCatching { recentComments() }.getOrDefault(emptyList()) }
+
         val me = meRequest.await()
         val site = siteRequest.await()
         val statsPayload = statsRequest.await()
+        val insights = insightsRequest.await()
+        val posts = postsRequest.await()
+        val moments = momentsRequest.await()
+        val comments = commentsRequest.await()
 
         if (!me.optBoolean("authenticated")) {
             throw MoteApiException("认证失败，请重新绑定站点。")
@@ -69,7 +155,10 @@ class MoteApi(
             site = site,
             stats = statsPayload.first,
             version = statsPayload.second,
-            posts = runCatching { recentPosts() }.getOrDefault(emptyList()),
+            posts = posts,
+            moments = moments,
+            comments = comments,
+            insights = insights,
         )
     }
 
@@ -83,6 +172,8 @@ class MoteApi(
             title = site.optString("title", "Mote"),
             description = site.optString("description").ifBlank { null },
             siteUrl = site.optString("site_url").ifBlank { null },
+            logo = site.optString("logo").ifBlank { null },
+            isPrivate = site.optBoolean("private"),
         )
     }
 
@@ -102,10 +193,29 @@ class MoteApi(
         ) to data.optJSONObject("version")?.optString("version")?.ifBlank { null }
     }
 
+    suspend fun insightsPayload(): Insights = withContext(Dispatchers.IO) {
+        val raw = envelope("api/admin/insights").getJSONObject("data").getJSONObject("insights")
+        val totals = raw.optJSONObject("totals") ?: JSONObject()
+        Insights(
+            words = totals.optLong("words"),
+            views = totals.optLong("views"),
+            monthly = raw.optJSONArray("monthly").objects().map {
+                MonthlyCount(it.optString("month"), it.optLong("count"))
+            },
+            topPosts = raw.optJSONArray("top_posts").objects().map {
+                RankedPost(it.optLong("id"), it.optString("title", "未命名"), it.optLong("views"))
+            },
+            categories = raw.optJSONArray("categories").objects().map {
+                CountItem(it.optString("name"), it.optLong("count"))
+            },
+            tags = raw.optJSONArray("tags").objects().map {
+                CountItem(it.optString("name"), it.optLong("count"))
+            },
+        )
+    }
+
     suspend fun recentPosts(): List<PostSummary> = withContext(Dispatchers.IO) {
-        val data = envelope("api/admin/posts?page=1&limit=20").optJSONArray("data") ?: JSONArray()
-        (0 until data.length()).mapNotNull { index ->
-            val item = data.optJSONObject(index) ?: return@mapNotNull null
+        envelope("api/admin/posts?page=1&limit=40").optJSONArray("data").objects().mapNotNull { item ->
             PostSummary(
                 id = item.optLong("id"),
                 title = item.optString("title", "未命名"),
@@ -115,16 +225,39 @@ class MoteApi(
         }
     }
 
+    suspend fun recentMoments(): List<MomentSummary> = withContext(Dispatchers.IO) {
+        envelope("api/admin/moments").optJSONArray("data").objects().mapNotNull { item ->
+            MomentSummary(
+                id = item.optLong("id"),
+                content = item.optString("content"),
+                createdAt = item.optLong("created_at"),
+            )
+        }
+    }
+
+    suspend fun recentComments(): List<CommentSummary> = withContext(Dispatchers.IO) {
+        envelope("api/admin/comments?page=1&limit=40").optJSONArray("data").objects().mapNotNull { item ->
+            CommentSummary(
+                id = item.optLong("id"),
+                postTitle = item.optString("post_title").ifBlank { null },
+                name = item.optString("name", "访客"),
+                content = item.optString("content"),
+                status = item.optString("status", "pending"),
+                createdAt = item.optLong("created_at"),
+            )
+        }
+    }
+
     private fun dataObject(path: String): JSONObject = envelope(path).getJSONObject("data")
 
     private fun envelope(path: String): JSONObject {
         val connection = (URL(buildUrl(path)).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 15_000
+            connectTimeout = 10_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-API-Key", apiKey)
-            setRequestProperty("User-Agent", "Mote-Android/0.2.0-beta")
+            setRequestProperty("User-Agent", "Mote-Android/0.2.1-beta")
         }
 
         try {
@@ -156,6 +289,11 @@ class MoteApi(
     }
 }
 
+private fun JSONArray?.objects(): List<JSONObject> {
+    if (this == null) return emptyList()
+    return (0 until length()).mapNotNull { optJSONObject(it) }
+}
+
 fun normalizedBaseUrl(raw: String): String? {
     val trimmed = raw.trim().removeSuffix("/")
     if (trimmed.isEmpty()) return null
@@ -169,3 +307,14 @@ fun normalizedBaseUrl(raw: String): String? {
 }
 
 fun encodeQuery(value: String): String = URLEncoder.encode(value, "UTF-8")
+fun decodeQuery(value: String): String = URLDecoder.decode(value, "UTF-8")
+
+fun formatDate(seconds: Long): String {
+    if (seconds <= 0) return "—"
+    return SimpleDateFormat("yyyy年M月d日 HH:mm", Locale.getDefault()).format(Date(seconds * 1000))
+}
+
+fun formatShortDate(seconds: Long): String {
+    if (seconds <= 0) return "—"
+    return SimpleDateFormat("M月d日", Locale.getDefault()).format(Date(seconds * 1000))
+}
