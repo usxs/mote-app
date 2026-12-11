@@ -70,7 +70,7 @@ struct AppRootView: View {
             // Never mount the tab shell before its first complete snapshot.
             // This also closes the one-frame gap between BindView setting
             // `.bound` and the onChange handler starting the dashboard load.
-            if dashboard.hasLoaded {
+            if dashboard.hasLoaded || session.isOffline {
                 MainTabView(dashboard: dashboard)
             } else {
                 LaunchLoadingView()
@@ -103,15 +103,27 @@ struct AppRootView: View {
         // leave the loading screen up forever. Work that finishes after the
         // deadline is ignored because the attempt/gate no longer matches.
         let timeoutTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(20))
             guard !Task.isCancelled,
                   attempt == launchAttempt,
                   launchPhase == .loading else {
                 return
             }
-            launchError = String(localized: "launch.timeout")
-            withAnimation(.easeInOut(duration: 0.28)) {
-                launchPhase = .failed
+
+            // A stored binding is enough to enter the shell. The banner and
+            // each screen own their retry affordances, so a dead connection
+            // never traps the app on the launch screen.
+            session.enterOffline(message: String(localized: "offline.timeout"))
+            if session.site != nil || session.phase == .unbound {
+                launchError = nil
+                withAnimation(.easeInOut(duration: 0.28)) {
+                    launchPhase = .ready
+                }
+            } else {
+                launchError = String(localized: "launch.timeout")
+                withAnimation(.easeInOut(duration: 0.28)) {
+                    launchPhase = .failed
+                }
             }
         }
         defer { timeoutTask.cancel() }
@@ -129,8 +141,14 @@ struct AppRootView: View {
             }
         case .failed(let message):
             launchError = message
-            withAnimation(.easeInOut(duration: 0.28)) {
-                launchPhase = .failed
+            if session.site != nil {
+                // Keep the launch screen until the 20s deadline, then enter
+                // the shell with the offline banner instead of a dead end.
+                await timeoutTask.value
+            } else {
+                withAnimation(.easeInOut(duration: 0.28)) {
+                    launchPhase = .failed
+                }
             }
         case .bound:
             guard let client = session.apiClient else {
@@ -145,14 +163,15 @@ struct AppRootView: View {
             guard attempt == launchAttempt, launchPhase == .loading else { return }
 
             if dashboard.hasLoaded {
+                timeoutTask.cancel()
                 withAnimation(.easeInOut(duration: 0.38)) {
                     launchPhase = .ready
                 }
             } else {
                 launchError = dashboard.errorMessage ?? String(localized: "launch.errorFallback")
-                withAnimation(.easeInOut(duration: 0.28)) {
-                    launchPhase = .failed
-                }
+                session.enterOffline(message: launchError ?? "")
+                // The timeout task is already handling the shell handoff.
+                await timeoutTask.value
             }
         case .loading:
             break
@@ -254,10 +273,10 @@ private struct LaunchSpinner: View {
 }
 
 private enum LaunchPalette {
-    static let background = Color(red: 0xF7 / 255, green: 0xF4 / 255, blue: 0xEE / 255)
-    static let primary = Color(red: 0x1F / 255, green: 0x1D / 255, blue: 0x1B / 255)
-    static let secondary = Color(red: 0x7A / 255, green: 0x74 / 255, blue: 0x6C / 255)
-    static let accent = Color(red: 0x9B / 255, green: 0x35 / 255, blue: 0x20 / 255)
+    static var background: Color { AppTheme.background }
+    static var primary: Color { AppTheme.textPrimary }
+    static var secondary: Color { AppTheme.textSecondary }
+    static var accent: Color { AppTheme.accent }
 }
 
 // MARK: - Keyboard dismissal

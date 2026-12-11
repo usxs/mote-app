@@ -57,6 +57,20 @@ struct BindView: View {
                 }
             }
         }
+        .alert(
+            Text("bind.authFailedTitle"),
+            isPresented: Binding(
+                get: { session.bindingAlert != nil },
+                set: { if !$0 { session.dismissBindingAlert() } }
+            ),
+            presenting: session.bindingAlert
+        ) { _ in
+            Button("common.ok", role: .cancel) {
+                session.dismissBindingAlert()
+            }
+        } message: { message in
+            Text(message)
+        }
     }
 
     private var headlineKey: LocalizedStringKey {

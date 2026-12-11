@@ -202,6 +202,19 @@ fun MoteApp(
 
         AnimatedBusyOverlay(visible = bindState.busy, label = "正在连接站点…")
 
+        if (bindState.authError != null) {
+            AlertDialog(
+                onDismissRequest = viewModel::clearBindError,
+                title = { Text("需要重新绑定") },
+                text = { Text(bindState.authError.orEmpty()) },
+                confirmButton = {
+                    TextButton(onClick = viewModel::clearBindError) {
+                        Text("好")
+                    }
+                },
+            )
+        }
+
         if (scannerVisible) {
             QrScannerScreen(
                 onClose = { scannerVisible = false },
@@ -318,7 +331,7 @@ private fun LoadingScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MoteBackground),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -326,20 +339,20 @@ private fun LoadingScreen() {
             Spacer(Modifier.height(26.dp))
             CircularProgressIndicator(
                 modifier = Modifier.size(24.dp),
-                color = LightAccent,
+                color = MaterialTheme.colorScheme.primary,
                 strokeWidth = 2.dp,
             )
             Spacer(Modifier.height(18.dp))
             Text(
-                text = "正在加载站点数据…",
-                color = LightText,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                text = "Mote",
+                color = MaterialTheme.colorScheme.onBackground,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "同步站点信息与概览",
-                color = LightSecondary,
+                text = "正在连接站点…",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
             )
         }
@@ -355,7 +368,7 @@ private fun ErrorScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MoteBackground)
+            .background(MaterialTheme.colorScheme.background)
             .padding(32.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -370,12 +383,12 @@ private fun ErrorScreen(
                 fontFamily = MoteSerif,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
-                color = LightText,
+                color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 text = message,
-                color = LightSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 lineHeight = 21.sp,
                 textAlign = TextAlign.Center,
@@ -387,7 +400,7 @@ private fun ErrorScreen(
                     .fillMaxWidth()
                     .height(46.dp),
                 shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = LightAccent),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
             ) { Text("重新加载", fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.height(10.dp))
             TextButton(onClick = onSwitchSite) { Text("切换站点", color = LightSecondary) }
@@ -725,8 +738,15 @@ private fun ReadyScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .background(MoteBackground),
+            .background(MaterialTheme.colorScheme.background),
     ) {
+        if (state.offline) {
+            OfflineBanner(
+                message = state.offlineMessage ?: "暂时无法连接站点，部分数据可能不是最新。",
+                retrying = refreshing,
+                onRetry = onRefresh,
+            )
+        }
         Row(Modifier.weight(1f)) {
             Box(Modifier.weight(1f)) {
                 if (moreDetail != null) {
@@ -884,6 +904,62 @@ private fun MoteTabBar(selected: Int, onSelect: (Int) -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OfflineBanner(
+    message: String,
+    retrying: Boolean,
+    onRetry: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Filled.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "未连接",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = message,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = onRetry, enabled = !retrying) {
+                if (retrying) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text("重试", fontSize = 12.sp)
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
     }
 }
 

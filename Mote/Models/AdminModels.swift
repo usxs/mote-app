@@ -251,6 +251,45 @@ struct Moment: Decodable, Sendable, Identifiable {
         case pendingCommentCount = "pending_comment_count"
     }
 
+    init(
+        id: Int64,
+        content: String?,
+        contentHTML: String?,
+        images: [String],
+        status: String,
+        createdAt: Int64,
+        updatedAt: Int64,
+        likeCount: Int,
+        commentCount: Int,
+        pendingCommentCount: Int
+    ) {
+        self.id = id
+        self.content = content
+        self.contentHTML = contentHTML
+        self.images = images
+        self.status = status
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.likeCount = likeCount
+        self.commentCount = commentCount
+        self.pendingCommentCount = pendingCommentCount
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int64.self, forKey: .id)
+        content = try container.decodeIfPresent(String.self, forKey: .content)
+        contentHTML = try container.decodeIfPresent(String.self, forKey: .contentHTML)
+        images = try container.decodeIfPresent([String].self, forKey: .images) ?? []
+        status = try container.decodeIfPresent(String.self, forKey: .status) ?? "draft"
+        createdAt = try container.decodeIfPresent(Int64.self, forKey: .createdAt) ?? 0
+        updatedAt = try container.decodeIfPresent(Int64.self, forKey: .updatedAt) ?? 0
+        likeCount = try container.decodeIfPresent(Int.self, forKey: .likeCount) ?? 0
+        commentCount = try container.decodeIfPresent(Int.self, forKey: .commentCount) ?? 0
+        // The server omits pending_comment_count when it is zero (`omitempty`).
+        pendingCommentCount = try container.decodeIfPresent(Int.self, forKey: .pendingCommentCount) ?? 0
+    }
+
     var isPublished: Bool { status == "published" }
 }
 

@@ -104,6 +104,8 @@ data class BindPayload(val baseUrl: String, val apiKey: String)
 
 class MoteApiException(message: String) : Exception(message)
 
+class MoteAuthException(message: String) : Exception(message)
+
 object MoteQrPayload {
     fun parse(raw: String): BindPayload {
         val trimmed = raw.trim()
@@ -161,10 +163,10 @@ class MoteApi(
         val comments = commentsRequest.await()
 
         if (!me.optBoolean("authenticated")) {
-            throw MoteApiException("认证失败，请重新绑定站点。")
+            throw MoteAuthException("认证失败，请重新绑定站点。")
         }
         if (me.optString("scope") != "write") {
-            throw MoteApiException("当前 Key 只有只读权限，请使用写入权限的 Key。")
+            throw MoteAuthException("当前 Key 只有只读权限，请使用写入权限的 Key。")
         }
 
         DashboardSnapshot(
@@ -296,11 +298,11 @@ class MoteApi(
     private fun envelope(path: String, method: String = "GET", payload: JSONObject? = null): JSONObject {
         val connection = (URL(buildUrl(path)).openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            connectTimeout = 10_000
-            readTimeout = 15_000
+            connectTimeout = 8_000
+            readTimeout = 12_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-API-Key", apiKey)
-            setRequestProperty("User-Agent", "Mote-Android/0.3.0")
+            setRequestProperty("User-Agent", "Mote-Android/0.3.1")
             if (payload != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -318,7 +320,7 @@ class MoteApi(
                 throw MoteApiException("服务器返回了无法识别的内容（HTTP $status）。")
             }
             if (status == 401) {
-                throw MoteApiException("Key 已失效，请重新绑定站点。")
+                throw MoteAuthException("Key 已失效，请重新绑定站点。")
             }
             if (status !in 200..299 || !json.optBoolean("ok")) {
                 val message = json.optJSONObject("error")?.optString("message")

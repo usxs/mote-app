@@ -17,8 +17,12 @@ final class SiteSessionStore: ObservableObject {
     @Published private(set) var notice: String?
     @Published private(set) var lastRefreshed: Date?
     @Published private(set) var isRefreshing = false
+    @Published private(set) var isOffline = false
+    @Published private(set) var offlineMessage: String?
+    @Published private(set) var bindingAlert: String?
 
     private var didBootstrap = false
+    private var generation = 0
 
     var siteTitle: String {
         if let title = siteInfo?.title.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
@@ -62,8 +66,13 @@ final class SiteSessionStore: ObservableObject {
     func bootstrap(force: Bool = false) async {
         guard force || !didBootstrap else { return }
         didBootstrap = true
+        generation += 1
+        let generationAtStart = generation
         phase = .loading
         notice = nil
+        bindingAlert = nil
+        isOffline = false
+        offlineMessage = nil
 
         guard let stored = KeychainService.loadSite() else {
             site = nil
@@ -74,28 +83,48 @@ final class SiteSessionStore: ObservableObject {
         }
 
         let client = APIClient(baseURL: stored.baseURL, apiKey: stored.apiKey)
-        do {
-            // Publish `.bound` only after both identity and site metadata are
-            // available. The dashboard is mounted after this phase change, so
-            // it never renders a host-name fallback during first paint.
-            async let identityRequest = client.me()
-            async let siteInfoRequest = client.siteInfo()
-            let (identity, info) = try await (identityRequest, siteInfoRequest)
+        for attempt in 1...3 {
+            do {
+                // Publish `.bound` only after both identity and site metadata
+                // are available. The dashboard is mounted after this phase
+                // change, so it never renders a host-name fallback first.
+                let identity = try await client.me()
+                try validate(identity)
+                let info = try await client.siteInfo()
+                guard generationAtStart == generation else { return }
 
-            try validate(identity)
-            site = stored
-            me = identity
-            siteInfo = info.site
-            lastRefreshed = Date()
-            notice = nil
-            phase = .bound
-        } catch let error as APIError where error.needsRebind {
-            clearBinding(message: error.userMessage)
-        } catch {
-            site = stored
-            me = nil
-            siteInfo = nil
-            phase = .failed(Self.message(for: error))
+                site = stored
+                me = identity
+                siteInfo = info.site
+                lastRefreshed = Date()
+                notice = nil
+                bindingAlert = nil
+                isOffline = false
+                offlineMessage = nil
+                phase = .bound
+                return
+            } catch let error as APIError where error.needsRebind {
+                // A transient auth failure should not immediately destroy a
+                // working binding. Give the server three chances, then assume
+                // the key was removed from the site and return to pairing.
+                if attempt < 3 {
+                    try? await Task.sleep(for: .milliseconds(700))
+                } else {
+                    guard generationAtStart == generation else { return }
+                    clearBinding(
+                        message: nil,
+                        alert: String(localized: "bind.authFailed")
+                    )
+                    return
+                }
+            } catch {
+                guard generationAtStart == generation else { return }
+                site = stored
+                me = nil
+                siteInfo = nil
+                phase = .failed(Self.message(for: error))
+                return
+            }
         }
     }
 
@@ -112,10 +141,14 @@ final class SiteSessionStore: ObservableObject {
             throw APIError.keychain
         }
 
+        generation += 1
         site = stored
         me = identity
         siteInfo = info.site
         notice = nil
+        bindingAlert = nil
+        isOffline = false
+        offlineMessage = nil
         lastRefreshed = Date()
 
         // BindView stays on screen until the site metadata is ready. The root
@@ -128,20 +161,105 @@ final class SiteSessionStore: ObservableObject {
         isRefreshing = true
         defer { isRefreshing = false }
 
+        generation += 1
+        let generationAtStart = generation
         let client = APIClient(baseURL: site.baseURL, apiKey: site.apiKey)
-        do {
-            let identity = try await client.me()
-            try validate(identity)
-            let info = try await client.siteInfo()
-            me = identity
-            siteInfo = info.site
-            notice = nil
-            lastRefreshed = Date()
-        } catch let error as APIError where error.needsRebind {
-            clearBinding(message: error.userMessage)
-        } catch {
-            notice = error.localizedDescription
+
+        for attempt in 1...3 {
+            do {
+                let identity = try await client.me()
+                try validate(identity)
+                let info = try await client.siteInfo()
+                guard generationAtStart == generation else { return }
+
+                me = identity
+                siteInfo = info.site
+                notice = nil
+                isOffline = false
+                offlineMessage = nil
+                lastRefreshed = Date()
+                return
+            } catch let error as APIError where error.needsRebind {
+                if attempt < 3 {
+                    try? await Task.sleep(for: .milliseconds(700))
+                } else {
+                    guard generationAtStart == generation else { return }
+                    clearBinding(
+                        message: nil,
+                        alert: String(localized: "bind.authFailed")
+                    )
+                    return
+                }
+            } catch {
+                guard generationAtStart == generation else { return }
+                isOffline = true
+                offlineMessage = error.localizedDescription
+                return
+            }
         }
+    }
+
+    /// Retry a stored binding without tearing down the tab shell. Used by the
+    /// offline banner after a launch timeout or a dropped connection.
+    func reconnect() async {
+        guard let stored = site, !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+
+        generation += 1
+        let generationAtStart = generation
+        let client = APIClient(baseURL: stored.baseURL, apiKey: stored.apiKey)
+
+        for attempt in 1...3 {
+            do {
+                let identity = try await client.me()
+                try validate(identity)
+                let info = try await client.siteInfo()
+                guard generationAtStart == generation else { return }
+
+                me = identity
+                siteInfo = info.site
+                phase = .bound
+                notice = nil
+                isOffline = false
+                offlineMessage = nil
+                lastRefreshed = Date()
+                return
+            } catch let error as APIError where error.needsRebind {
+                if attempt < 3 {
+                    try? await Task.sleep(for: .milliseconds(700))
+                } else {
+                    guard generationAtStart == generation else { return }
+                    clearBinding(
+                        message: nil,
+                        alert: String(localized: "bind.authFailed")
+                    )
+                    return
+                }
+            } catch {
+                guard generationAtStart == generation else { return }
+                isOffline = true
+                offlineMessage = Self.message(for: error)
+                return
+            }
+        }
+    }
+
+    /// Called when launch hits its deadline. The stored site remains enough to
+    /// mount the shell; individual screens surface their own errors.
+    func enterOffline(message: String) {
+        if site == nil {
+            site = KeychainService.loadSite()
+        }
+        guard site != nil else { return }
+        generation += 1
+        phase = .bound
+        isOffline = true
+        offlineMessage = message
+    }
+
+    func dismissBindingAlert() {
+        bindingAlert = nil
     }
 
     func unbind() {
@@ -210,13 +328,17 @@ final class SiteSessionStore: ObservableObject {
         return error.localizedDescription
     }
 
-    private func clearBinding(message: String?) {
+    private func clearBinding(message: String?, alert: String? = nil) {
+        generation += 1
         KeychainService.deleteSite()
         site = nil
         me = nil
         siteInfo = nil
         lastRefreshed = nil
+        isOffline = false
+        offlineMessage = nil
         phase = .unbound
         notice = message
+        bindingAlert = alert
     }
 }
