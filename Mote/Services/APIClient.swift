@@ -84,6 +84,26 @@ struct APIClient: Sendable {
         )
     }
 
+    func momentComments(id: Int64) async throws -> [Comment] {
+        try await get(path: "api/admin/moments/\(id)/comments")
+    }
+
+    func replyComment(id: Int64, content: String) async throws -> Comment {
+        try await send(
+            method: "POST",
+            path: "api/admin/comments/\(id)/reply",
+            body: encode(CommentReplyInput(content: content))
+        )
+    }
+
+    func replyMoment(id: Int64, content: String) async throws -> Comment {
+        try await send(
+            method: "POST",
+            path: "api/admin/moments/\(id)/reply",
+            body: encode(CommentReplyInput(content: content))
+        )
+    }
+
     func deleteComment(id: Int64) async throws {
         let _: DeleteResult = try await send(method: "DELETE", path: "api/admin/comments/\(id)")
     }

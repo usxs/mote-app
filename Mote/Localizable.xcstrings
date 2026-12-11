@@ -2198,6 +2198,23 @@
         }
       }
     },
+    "dashboard.newMoment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发瞬间"
+          }
+        }
+      }
+    },
     "dashboard.noActivity": {
       "extractionState": "manual",
       "localizations": {
@@ -2384,6 +2401,23 @@
         }
       }
     },
+    "dashboard.quickActions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick actions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷操作"
+          }
+        }
+      }
+    },
     "dashboard.rebind": {
       "localizations": {
         "en": {
@@ -2421,13 +2455,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scanning a new QR code will replace the current site and your saved sign-in credentials."
+            "value": "A new QR code replaces the current site and the write token in Keychain."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "扫描新二维码将替换当前站点与本地登录凭证。"
+            "value": "新的二维码会替换当前站点与 Keychain 中的写入令牌。"
           }
         }
       }
@@ -2461,6 +2495,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近动态"
+          }
+        }
+      }
+    },
+    "dashboard.reviewComments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审评论"
           }
         }
       }
@@ -2749,6 +2800,23 @@
         }
       }
     },
+    "dashboard.uploadMedia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "传媒体"
+          }
+        }
+      }
+    },
     "dashboard.version": {
       "extractionState": "manual",
       "localizations": {
@@ -2779,6 +2847,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "次浏览"
+          }
+        }
+      }
+    },
+    "dashboard.writePost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写文章"
           }
         }
       }
@@ -3635,91 +3720,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "新建文章"
-          }
-        }
-      }
-    },
-    "editor.toolbar.code": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inline code"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "行内代码"
-          }
-        }
-      }
-    },
-    "editor.toolbar.codeBlock": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code block"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "代码块"
-          }
-        }
-      }
-    },
-    "editor.toolbar.more": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更多"
-          }
-        }
-      }
-    },
-    "editor.toolbar.redo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重做"
-          }
-        }
-      }
-    },
-    "editor.toolbar.undo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Undo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤销"
           }
         }
       }
@@ -6327,98 +6327,189 @@
       }
     },
     "·": {},
-    "launch.loading": {
+    "comments.owner": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading site data…"
+            "value": "Site owner"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在加载站点数据…"
+            "value": "站长"
           }
         }
       }
     },
-    "launch.loadingHint": {
+    "comments.reply": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Syncing site information and dashboard data"
+            "value": "Reply"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在同步站点信息与仪表盘数据"
+            "value": "回复"
           }
         }
       }
     },
-    "launch.timeout": {
+    "comments.replying %@": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading timed out. Check your connection and try again."
+            "value": "Replying to %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载超时，请检查网络后重试。"
+            "value": "回复 %@"
           }
         }
       }
     },
-    "launch.errorTitle": {
+    "comments.replyPlaceholder": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load site data"
+            "value": "Write a reply…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载站点数据"
+            "value": "写下回复…"
           }
         }
       }
     },
-    "launch.errorHint": {
+    "comments.send": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The dashboard stays hidden until your site is ready."
+            "value": "Send"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "站点准备完成前不会显示仪表盘。"
+            "value": "发送"
           }
         }
       }
     },
-    "launch.errorFallback": {
+    "comments.moment": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't reach your site. Try again."
+            "value": "Moment"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法连接到站点，请稍后重试。"
+            "value": "瞬间"
+          }
+        }
+      }
+    },
+    "moments.comments.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moment comments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "瞬间评论"
+          }
+        }
+      }
+    },
+    "moments.comments.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No comments yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有评论"
+          }
+        }
+      }
+    },
+    "moments.comments.emptyHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visitor comments will appear here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访客的评论会显示在这里。"
+          }
+        }
+      }
+    },
+    "moments.likes %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld likes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 人点赞"
+          }
+        }
+      }
+    },
+    "moments.comments %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld comments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条评论"
           }
         }
       }

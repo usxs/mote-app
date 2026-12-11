@@ -237,12 +237,18 @@ struct Moment: Decodable, Sendable, Identifiable {
     let status: String
     let createdAt: Int64
     let updatedAt: Int64
+    let likeCount: Int
+    let commentCount: Int
+    let pendingCommentCount: Int
 
     enum CodingKeys: String, CodingKey {
         case id, content, images, status
         case contentHTML = "content_html"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case likeCount = "like_count"
+        case commentCount = "comment_count"
+        case pendingCommentCount = "pending_comment_count"
     }
 
     var isPublished: Bool { status == "published" }
@@ -252,9 +258,12 @@ struct Moment: Decodable, Sendable, Identifiable {
 
 struct Comment: Decodable, Sendable, Identifiable {
     let id: Int64
-    let postId: Int64
+    let postId: Int64?
+    let momentId: Int64?
+    let targetType: String?
     let postTitle: String?
     let postSlug: String?
+    let momentPreview: String?
     let parentId: Int64?
     let name: String
     let email: String?
@@ -262,21 +271,32 @@ struct Comment: Decodable, Sendable, Identifiable {
     let status: String
     let ip: String?
     let userAgent: String?
+    let isOwner: Bool
     let createdAt: Int64
 
     enum CodingKeys: String, CodingKey {
         case id, name, email, content, status, ip
         case postId = "post_id"
+        case momentId = "moment_id"
+        case targetType = "target_type"
         case postTitle = "post_title"
         case postSlug = "post_slug"
+        case momentPreview = "moment_preview"
         case parentId = "parent_id"
         case userAgent = "user_agent"
+        case isOwner = "is_owner"
         case createdAt = "created_at"
     }
+
+    var isMoment: Bool { targetType == "moment" || momentId != nil }
 }
 
 struct CommentStatusInput: Encodable, Sendable {
     let status: String
+}
+
+struct CommentReplyInput: Encodable, Sendable {
+    let content: String
 }
 
 struct CommentUpdateResult: Decodable, Sendable {

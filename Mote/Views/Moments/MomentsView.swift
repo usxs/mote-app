@@ -6,6 +6,7 @@ struct MomentsView: View {
     @State private var preview: MomentImageRef?
     @State private var editingMoment: Moment?
     @State private var pendingDelete: Moment?
+    @State private var commentsMoment: Moment?
 
     var body: some View {
         NavigationStack {
@@ -43,6 +44,9 @@ struct MomentsView: View {
                                     },
                                     onDelete: {
                                         pendingDelete = moment
+                                    },
+                                    onComments: {
+                                        commentsMoment = moment
                                     }
                                 )
                             }
@@ -53,7 +57,6 @@ struct MomentsView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 92)
             }
-            .scrollDismissesKeyboard(.interactively)
             .background(Theme.groupedBackground)
             .navigationTitle("moments.title")
             .navigationBarTitleDisplayMode(.inline)
@@ -85,6 +88,10 @@ struct MomentsView: View {
                     Task { await model.reload(using: session.apiClient) }
                 }
                 .environmentObject(session)
+            }
+            .sheet(item: $commentsMoment) { moment in
+                MomentCommentsSheet(moment: moment)
+                    .environmentObject(session)
             }
             .confirmationDialog(
                 "common.delete",
@@ -168,6 +175,7 @@ private struct MomentCard: View {
     let onPreview: (String) -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
+    let onComments: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -211,6 +219,28 @@ private struct MomentCard: View {
             if !moment.images.isEmpty {
                 imageGrid
             }
+
+            HStack(spacing: 14) {
+                Label("\(moment.likeCount)", systemImage: "heart")
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .accessibilityLabel(Text("moments.likes \(moment.likeCount)"))
+                Button(action: onComments) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "bubble.left")
+                        Text("\(moment.commentCount)")
+                        if moment.pendingCommentCount > 0 {
+                            Text("· \(moment.pendingCommentCount)")
+                                .foregroundStyle(Theme.warning)
+                        }
+                    }
+                    .foregroundStyle(AppTheme.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("moments.comments \(moment.commentCount)"))
+                Spacer(minLength: 0)
+            }
+            .font(.caption)
+            .padding(.top, 2)
         }
         .moteCard()
     }
@@ -221,14 +251,11 @@ private struct MomentCard: View {
                 Button {
                     onPreview(path)
                 } label: {
-                    Color.clear
-                        .frame(height: moment.images.count == 1 ? 170 : 92)
-                        .overlay {
-                            AuthorizedAsyncImage(path: path, contentMode: .fill) {
-                                Theme.raisedFill
-                            }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    AuthorizedAsyncImage(path: path, contentMode: .fill) {
+                        Theme.raisedFill
+                    }
+                    .frame(height: moment.images.count == 1 ? 170 : 92)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -242,6 +269,209 @@ private struct MomentCard: View {
     }
 }
 
+struct MoteOwnerBadge: View {
+    var body: some View {
+        Image(systemName: "checkmark.seal.fill")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(Theme.accent)
+            .accessibilityLabel(Text("comments.owner"))
+    }
+}
+
+private struct MomentCommentsSheet: View {
+    @EnvironmentObject private var session: SiteSessionStore
+    @Environment(\.dismiss) private var dismiss
+
+    let moment: Moment
+
+    @State private var comments: [Comment] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+    @State private var replyText = ""
+    @State private var replyTo: Comment?
+    @State private var isSending = false
+    @FocusState private var composerFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 14) {
+                        Label("\(moment.likeCount)", systemImage: "heart")
+                        Label("\(moment.commentCount)", systemImage: "bubble.left")
+                        Spacer(minLength: 0)
+                    }
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(AppTheme.textSecondary)
+
+                    if isLoading && comments.isEmpty {
+                        AdminLoadingCard()
+                    } else if comments.isEmpty {
+                        AdminEmptyCard(
+                            icon: "bubble.left",
+                            title: "moments.comments.empty",
+                            message: "moments.comments.emptyHint"
+                        )
+                    } else {
+                        LazyVStack(alignment: .leading, spacing: 10) {
+                            ForEach(comments) { comment in
+                                commentRow(comment)
+                            }
+                        }
+                    }
+
+                    composer
+                        .padding(.top, 4)
+                }
+                .padding(16)
+            }
+            .background(Theme.groupedBackground)
+            .navigationTitle("moments.comments.title")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("common.close") { dismiss() }
+                }
+            }
+            .task { await load() }
+            .alert("common.error", isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )) {
+                Button("common.ok") { errorMessage = nil }
+            } message: {
+                Text(errorMessage ?? "")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func commentRow(_ comment: Comment) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(String(comment.name.prefix(1)).uppercased())
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.accentDeep)
+                    .frame(width: 24, height: 24)
+                    .background(Theme.accentSoft, in: Circle())
+                Text(comment.name)
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                if comment.isOwner {
+                    MoteOwnerBadge()
+                }
+                Spacer(minLength: 4)
+                Text(comment.createdAt.adminDateText(time: true))
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+
+            Text(comment.content)
+                .font(.system(.subheadline, design: .rounded))
+                .foregroundStyle(AppTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                if comment.status != "approved" {
+                    Text(AdminCommentStatus.key(comment.status))
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                Button {
+                    replyTo = comment
+                    composerFocused = true
+                } label: {
+                    Label("comments.reply", systemImage: "arrowshape.turn.up.left")
+                        .font(.caption)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.accentDeep)
+            }
+        }
+        .padding(.leading, comment.parentId == nil ? 0 : 22)
+        .moteCard(padding: 12)
+    }
+
+    private var composer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let replyTo {
+                HStack(spacing: 6) {
+                    Text("comments.replying \(replyTo.name)")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Spacer(minLength: 0)
+                    Button {
+                        self.replyTo = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(AppTheme.textSecondary)
+                }
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField("comments.replyPlaceholder", text: $replyText, axis: .vertical)
+                    .lineLimit(2...5)
+                    .textFieldStyle(.plain)
+                    .focused($composerFocused)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(Theme.raisedFill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                Button {
+                    Task { await send() }
+                } label: {
+                    if isSending {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "paperplane.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
+                .disabled(isSending || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel(Text("comments.send"))
+            }
+        }
+    }
+
+    private func load() async {
+        guard let client = session.apiClient else {
+            isLoading = false
+            return
+        }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            comments = try await client.momentComments(id: moment.id)
+        } catch is CancellationError {
+            return
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func send() async {
+        let content = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let client = session.apiClient, !content.isEmpty, !isSending else { return }
+        isSending = true
+        defer { isSending = false }
+        do {
+            if let replyTo {
+                _ = try await client.replyComment(id: replyTo.id, content: content)
+            } else {
+                _ = try await client.replyMoment(id: moment.id, content: content)
+            }
+            replyText = ""
+            self.replyTo = nil
+            comments = try await client.momentComments(id: moment.id)
+        } catch is CancellationError {
+            return
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
 private extension Moment {
     static var newDraftPlaceholder: Moment {
         Moment(
@@ -251,7 +481,10 @@ private extension Moment {
             images: [],
             status: "draft",
             createdAt: 0,
-            updatedAt: 0
+            updatedAt: 0,
+            likeCount: 0,
+            commentCount: 0,
+            pendingCommentCount: 0
         )
     }
 }

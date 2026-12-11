@@ -6,7 +6,7 @@
 
 Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API，零第三方网络依赖。
 
-**当前版本：0.2.2 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**当前版本：0.3.0 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
@@ -41,16 +41,17 @@ Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定�
 - **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势、最近动态；iPad 与 Android 折叠屏使用自适应侧栏 + 多列。
 - **内容创作（iOS / iPadOS）**：文章分页筛选、Markdown 编辑器、本地草稿、服务端渲染预览、封面与正文图片上传。
 - **瞬间 / 评论 / 媒体 / 页面 / 导航（iOS / iPadOS）**：完整移动端管理流程。
+- **瞬间互动（双端）**：查看点赞数 / 评论数 / 待审数，展开评论并回复；站长回复显示认证徽章。
 - **启动快照保护**：App 进入后台时覆盖为品牌奶油色，避免系统启动快照泄露旧页面或造成冷启动闪烁。
 
 ### 下载
 
 从 [Releases](https://github.com/usxs/mote-app/releases/latest) 下载：
 
-- `Mote-0.2.2-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
-- `Mote-Android-0.2.2-beta.1.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
-- `Mote-0.2.2-source.zip`：双端源码快照。
-- `SHA256SUMS-0.2.2.txt`：校验和。
+- `Mote-0.3.0-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
+- `Mote-Android-0.3.0.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
+- `Mote-0.3.0-source.zip`：双端源码快照。
+- `SHA256SUMS-0.3.0.txt`：校验和。
 
 #### iOS / iPadOS
 
@@ -146,6 +147,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.3.0`：瞬间支持点赞与评论；双端显示点赞 / 评论 / 待审数量，支持查看评论与站长回复；站长回复显示认证徽章；评论列表标注目标文章或瞬间。
 - `0.2.2`：Android 端按 iOS 端完整移植绑定流程、五项底栏、仪表盘、内容 / 瞬间 / 评论页面与视觉语言；新增 CameraX + ZXing 扫码与深链绑定。
 - `0.2.1`：Android 端统一使用 iOS 品牌图标，移除绑定页底部多余的平台文案；更新 Android 截图与全平台说明。
 - `0.2.0`：全平台 Beta。新增 Android / 折叠屏客户端与 iPadOS 自适应布局；iOS 与 Android 均加入“加载完成前不挂载主界面”的启动门控、5 秒超时、完整快照判定、启动快照保护与错误重试；iPad 支持四列统计与横屏；Android 支持宽度 / 折痕驱动的双栏。
@@ -165,7 +167,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API and ship zero third-party networking dependencies.
 
-**Version 0.2.2 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**Version 0.3.0 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
@@ -194,10 +196,10 @@ The Android client mirrors the iOS information architecture and visual system: Q
 
 From [Releases](https://github.com/usxs/mote-app/releases/latest):
 
-- `Mote-0.2.2-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
-- `Mote-Android-0.2.2-beta.1.apk` — debug-signed Android beta for sideloading.
-- `Mote-0.2.2-source.zip` — source snapshot for both clients.
-- `SHA256SUMS-0.2.2.txt` — checksums.
+- `Mote-0.3.0-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
+- `Mote-Android-0.3.0.apk` — debug-signed Android beta for sideloading.
+- `Mote-0.3.0-source.zip` — source snapshot for both clients.
+- `SHA256SUMS-0.3.0.txt` — checksums.
 
 ### Build
 
@@ -224,6 +226,7 @@ Android requires JDK 17 and Android SDK 35.
 
 ### Changelog
 
+- `0.3.0` — Moments now support likes and comments; both clients show like/comment/pending counts, comment lists, and owner replies with a verified badge; comment rows label their target post or moment.
 - `0.2.2` — Ported the iOS pairing flow, five-tab shell, dashboard, content/moments/comments pages, and visual language to Android; added CameraX + ZXing QR scanning and deep-link pairing.
 - `0.2.1` — Unified the Android brand mark with the iOS AppIcon and removed the extra platform footer from the Android pairing screen; refreshed Android screenshots.
 - `0.2.0` — Multi-platform beta: Android foldable client, iPadOS adaptive layout, launch gating on both platforms, 5-second timeout, full-snapshot readiness, and snapshot privacy.

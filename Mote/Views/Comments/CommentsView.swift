@@ -185,6 +185,9 @@ private struct CommentRow: View {
                 Text(comment.name)
                     .font(.system(.subheadline, design: .rounded, weight: .semibold))
                     .lineLimit(1)
+                if comment.isOwner {
+                    MoteOwnerBadge()
+                }
                 if let email = comment.email, !email.isEmpty {
                     Text(email)
                         .font(.caption)
@@ -205,9 +208,9 @@ private struct CommentRow: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 5) {
-                Image(systemName: "doc.text")
+                Image(systemName: comment.isMoment ? "bolt.horizontal" : "doc.text")
                     .font(.system(size: 9, weight: .semibold))
-                Text(comment.postTitle ?? String(localized: "comments.unknownPost"))
+                Text(commentTarget(comment))
                     .lineLimit(1)
                 Spacer(minLength: 6)
                 Text(comment.createdAt.adminDateText(time: true))
@@ -220,6 +223,16 @@ private struct CommentRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
+    }
+
+    private func commentTarget(_ comment: Comment) -> String {
+        if comment.isMoment {
+            if let preview = comment.momentPreview, !preview.isEmpty {
+                return preview
+            }
+            return String(localized: "comments.moment")
+        }
+        return comment.postTitle ?? String(localized: "comments.unknownPost")
     }
 }
 
@@ -242,6 +255,9 @@ private struct CommentDetailSheet: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(comment.name)
                                 .font(.system(.title3, design: .rounded, weight: .bold))
+                            if comment.isOwner {
+                                MoteOwnerBadge()
+                            }
                             if let email = comment.email, !email.isEmpty {
                                 Text(email)
                                     .font(.footnote)
@@ -257,9 +273,9 @@ private struct CommentDetailSheet: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         Label {
-                            Text(comment.postTitle ?? String(localized: "comments.unknownPost"))
+                            Text(detailTarget(comment))
                         } icon: {
-                            Image(systemName: "doc.text")
+                            Image(systemName: comment.isMoment ? "bolt.horizontal" : "doc.text")
                         }
                         Label {
                             Text(comment.createdAt.adminDateText(time: true))
@@ -380,6 +396,16 @@ private struct CommentDetailSheet: View {
                 Text(localError ?? "")
             }
         }
+    }
+
+    private func detailTarget(_ comment: Comment) -> String {
+        if comment.isMoment {
+            if let preview = comment.momentPreview, !preview.isEmpty {
+                return preview
+            }
+            return String(localized: "comments.moment")
+        }
+        return comment.postTitle ?? String(localized: "comments.unknownPost")
     }
 
     private func perform(_ status: String) {

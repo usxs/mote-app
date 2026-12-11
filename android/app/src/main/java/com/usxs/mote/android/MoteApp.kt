@@ -73,6 +73,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -101,6 +102,7 @@ import androidx.window.layout.WindowLayoutInfo
 import com.usxs.mote.android.data.CommentSummary
 import com.usxs.mote.android.data.DashboardSnapshot
 import com.usxs.mote.android.data.MomentSummary
+import com.usxs.mote.android.data.MoteApi
 import com.usxs.mote.android.data.PostSummary
 import com.usxs.mote.android.data.Session
 import com.usxs.mote.android.data.Stats
@@ -120,6 +122,7 @@ import com.usxs.mote.android.ui.theme.MoteSecondary
 import com.usxs.mote.android.ui.theme.MoteSeparator
 import com.usxs.mote.android.ui.theme.MoteText
 import com.usxs.mote.android.ui.theme.MoteSerif
+import kotlinx.coroutines.launch
 
 @Composable
 fun MoteApp(
@@ -727,11 +730,22 @@ private fun ReadyScreen(
         Row(Modifier.weight(1f)) {
             Box(Modifier.weight(1f)) {
                 if (moreDetail != null) {
-                    DetailPage(
-                        kind = moreDetail,
-                        snapshot = state.snapshot,
-                        onBack = onCloseDetail,
-                    )
+                    val momentId = moreDetail.removePrefix("moment:").toLongOrNull()
+                    val moment = momentId?.let { id -> state.snapshot.moments.firstOrNull { it.id == id } }
+                    if (moment != null) {
+                        MomentDetailScreen(
+                            session = state.session,
+                            moment = moment,
+                            onBack = onCloseDetail,
+                            onChanged = onRefresh,
+                        )
+                    } else {
+                        DetailPage(
+                            kind = moreDetail,
+                            snapshot = state.snapshot,
+                            onBack = onCloseDetail,
+                        )
+                    }
                 } else {
                     when (selectedTab) {
                         0 -> DashboardScreen(
@@ -1393,8 +1407,16 @@ private fun MomentsScreen(
             ListCard(
                 icon = Icons.Filled.Bolt,
                 title = moment.content,
-                subtitle = formatDate(moment.createdAt),
-                status = null,
+                subtitle = buildString {
+                    append(formatDate(moment.createdAt))
+                    append(" · ")
+                    append(moment.likeCount)
+                    append(" 人点赞 · ")
+                    append(moment.commentCount)
+                    append(" 条评论")
+                },
+                status = if (moment.pendingCommentCount > 0L) "${moment.pendingCommentCount} 待审" else null,
+                accent = moment.pendingCommentCount == 0L,
                 onClick = { onOpenDetail("moment:${moment.id}") },
             )
         }
@@ -1418,18 +1440,12 @@ private fun CommentsScreen(
             item { EmptyCard("还没有评论。") }
         }
         items(snapshot.comments, key = { it.id }) { comment ->
-            ListCard(
-                icon = Icons.Filled.ChatBubble,
-                title = "${comment.name}：${comment.content}",
-                subtitle = comment.postTitle ?: "未关联文章",
-                status = if (comment.status == "pending") "待审核" else "已通过",
-                accent = comment.status != "pending",
-            )
+            CommentCard(comment)
         }
         if (pending.isNotEmpty()) {
             item {
                 Text(
-                    "待审核评论在 iOS 端支持通过/删除；Android Beta 本轮先保持只读，后续版本补齐。",
+                    "待审核评论可在网页后台或 iOS 端处理；瞬间详情页支持以站长身份回复。",
                     color = LightSecondary,
                     fontSize = 10.sp,
                     lineHeight = 15.sp,
@@ -1529,6 +1545,282 @@ private fun EmptyCard(text: String) {
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = LightSecondary, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun OwnerBadge() {
+    Box(
+        modifier = Modifier
+            .size(15.dp)
+            .background(LightAccent, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Filled.Check,
+            contentDescription = "站长",
+            tint = Color.White,
+            modifier = Modifier.size(10.dp),
+        )
+    }
+}
+
+@Composable
+private fun CommentCard(comment: CommentSummary, showTarget: Boolean = true, onReply: (() -> Unit)? = null) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(LightCard, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(comment.name, color = LightText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (comment.isOwner) {
+                Spacer(Modifier.width(4.dp))
+                OwnerBadge()
+            }
+            Spacer(Modifier.weight(1f))
+            Text(formatShortDate(comment.createdAt), color = LightSecondary, fontSize = 10.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(comment.content, color = LightText, fontSize = 13.sp, lineHeight = 19.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+            if (comment.status == "pending") {
+                Pill("待审", color = Color(0xFF9A5B18), background = Color(0xFFFFF1DE))
+                Spacer(Modifier.width(8.dp))
+            }
+            if (showTarget) {
+                Text(
+                    comment.targetLabel,
+                    color = LightSecondary,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            if (onReply != null) {
+                TextButton(
+                    onClick = onReply,
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                ) {
+                    Text("回复", color = LightAccent, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MomentDetailScreen(
+    session: Session,
+    moment: MomentSummary,
+    onBack: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    val api = remember(session) { MoteApi(session.baseUrl, session.apiKey) }
+    val scope = rememberCoroutineScope()
+    var comments by remember { mutableStateOf<List<CommentSummary>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var actionError by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    var newComment by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var replyTarget by remember { mutableStateOf<CommentSummary?>(null) }
+    var replyText by remember { mutableStateOf("") }
+
+    LaunchedEffect(reloadKey) {
+        loading = true
+        loadError = null
+        try {
+            comments = api.momentComments(moment.id)
+        } catch (error: Exception) {
+            loadError = error.localizedMessage ?: "评论加载失败。"
+        } finally {
+            loading = false
+        }
+    }
+
+    val submitComment: () -> Unit = submit@{
+        val text = newComment.trim()
+        if (text.isEmpty() || sending) return@submit
+        sending = true
+        actionError = null
+        scope.launch {
+            try {
+                api.replyToMoment(moment.id, text)
+                newComment = ""
+                reloadKey++
+                onChanged()
+            } catch (error: Exception) {
+                actionError = error.localizedMessage ?: "评论发送失败。"
+            } finally {
+                sending = false
+            }
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .background(MoteBackground),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = LightText)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("瞬间", fontFamily = MoteSerif, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = LightText)
+                Text(formatDate(moment.createdAt), color = LightSecondary, fontSize = 11.sp)
+            }
+            RoundIconButton(Icons.Filled.Refresh, "刷新", loading, { reloadKey++ })
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(LightCard, RoundedCornerShape(18.dp))
+                        .padding(18.dp),
+                ) {
+                    Text(moment.content, color = LightText, fontSize = 15.sp, lineHeight = 23.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${moment.likeCount} 人点赞", color = LightAccent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text(" · ${moment.commentCount} 条评论", color = LightSecondary, fontSize = 11.sp)
+                        if (moment.pendingCommentCount > 0L) {
+                            Spacer(Modifier.width(8.dp))
+                            Pill("${moment.pendingCommentCount} 待审", color = Color(0xFF9A5B18), background = Color(0xFFFFF1DE))
+                        }
+                    }
+                }
+            }
+            if (loading) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = LightAccent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                    }
+                }
+            } else if (loadError != null) {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().background(LightCard, RoundedCornerShape(16.dp)).padding(16.dp),
+                    ) {
+                        Text(loadError ?: "评论加载失败。", color = LightSecondary, fontSize = 12.sp)
+                        TextButton(onClick = { reloadKey++ }) { Text("重试", color = LightAccent) }
+                    }
+                }
+            } else {
+                if (comments.isEmpty()) {
+                    item { EmptyCard("还没有评论，写下第一条站长留言吧。") }
+                }
+                items(comments, key = { it.id }) { comment ->
+                    CommentCard(comment, showTarget = false) {
+                        replyTarget = comment
+                        replyText = ""
+                        actionError = null
+                    }
+                }
+            }
+            item {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(LightCard, RoundedCornerShape(18.dp))
+                        .padding(16.dp),
+                ) {
+                    Text("以站长身份评论", color = LightText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = newComment,
+                        onValueChange = { newComment = it },
+                        placeholder = { Text("写下你的回复…", color = LightSecondary, fontSize = 13.sp) },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    )
+                    if (actionError != null) {
+                        Text(actionError ?: "", color = Color(0xFFB42318), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                        Button(
+                            onClick = submitComment,
+                            enabled = newComment.isNotBlank() && !sending,
+                            colors = ButtonDefaults.buttonColors(containerColor = LightAccent),
+                        ) {
+                            Text(if (sending) "发送中…" else "发送", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val target = replyTarget
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { if (!sending) replyTarget = null },
+            title = { Text("回复 ${target.name}", fontSize = 17.sp, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = replyText,
+                        onValueChange = { replyText = it },
+                        placeholder = { Text("写下回复…", color = LightSecondary, fontSize = 13.sp) },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    )
+                    if (actionError != null) {
+                        Text(actionError ?: "", color = Color(0xFFB42318), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = replyText.isNotBlank() && !sending,
+                    onClick = {
+                        val text = replyText.trim()
+                        if (text.isEmpty() || sending) return@TextButton
+                        sending = true
+                        actionError = null
+                        scope.launch {
+                            try {
+                                api.replyToComment(target.id, text)
+                                replyTarget = null
+                                replyText = ""
+                                reloadKey++
+                                onChanged()
+                            } catch (error: Exception) {
+                                actionError = error.localizedMessage ?: "回复失败。"
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(if (sending) "发送中…" else "回复", color = LightAccent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { replyTarget = null }, enabled = !sending) {
+                    Text("取消", color = LightSecondary)
+                }
+            },
+        )
     }
 }
 

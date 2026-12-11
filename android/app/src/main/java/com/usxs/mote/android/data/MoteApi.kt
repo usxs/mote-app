@@ -47,16 +47,32 @@ data class MomentSummary(
     val id: Long,
     val content: String,
     val createdAt: Long,
+    val likeCount: Long = 0,
+    val commentCount: Long = 0,
+    val pendingCommentCount: Long = 0,
 )
 
 data class CommentSummary(
     val id: Long,
+    val postId: Long?,
+    val momentId: Long?,
     val postTitle: String?,
+    val momentPreview: String?,
+    val targetType: String,
+    val parentId: Long?,
     val name: String,
     val content: String,
     val status: String,
+    val isOwner: Boolean,
     val createdAt: Long,
-)
+) {
+    val targetLabel: String
+        get() = if (targetType == "moment") {
+            "瞬间" + momentPreview.orEmpty().take(40).let { if (it.isBlank()) "" else " · $it" }
+        } else {
+            postTitle ?: "未关联文章"
+        }
+}
 
 data class MonthlyCount(val month: String, val count: Long)
 
@@ -231,33 +247,65 @@ class MoteApi(
                 id = item.optLong("id"),
                 content = item.optString("content"),
                 createdAt = item.optLong("created_at"),
+                likeCount = item.optLong("like_count"),
+                commentCount = item.optLong("comment_count"),
+                pendingCommentCount = item.optLong("pending_comment_count"),
             )
         }
+    }
+
+    suspend fun momentComments(momentId: Long): List<CommentSummary> = withContext(Dispatchers.IO) {
+        envelope("api/admin/moments/$momentId/comments").optJSONArray("data").objects().map { it.toCommentSummary() }
+    }
+
+    suspend fun replyToComment(commentId: Long, content: String): CommentSummary = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("content", content)
+        envelope("api/admin/comments/$commentId/reply", "POST", body)
+            .getJSONObject("data")
+            .toCommentSummary()
+    }
+
+    suspend fun replyToMoment(momentId: Long, content: String): CommentSummary = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("content", content)
+        envelope("api/admin/moments/$momentId/comments", "POST", body)
+            .getJSONObject("data")
+            .toCommentSummary()
     }
 
     suspend fun recentComments(): List<CommentSummary> = withContext(Dispatchers.IO) {
-        envelope("api/admin/comments?page=1&limit=40").optJSONArray("data").objects().mapNotNull { item ->
-            CommentSummary(
-                id = item.optLong("id"),
-                postTitle = item.optString("post_title").ifBlank { null },
-                name = item.optString("name", "访客"),
-                content = item.optString("content"),
-                status = item.optString("status", "pending"),
-                createdAt = item.optLong("created_at"),
-            )
-        }
+        envelope("api/admin/comments?page=1&limit=40").optJSONArray("data").objects().map { it.toCommentSummary() }
     }
+
+    private fun JSONObject.toCommentSummary(): CommentSummary = CommentSummary(
+        id = optLong("id"),
+        postId = optLong("post_id").takeIf { it > 0 },
+        momentId = optLong("moment_id").takeIf { it > 0 },
+        postTitle = optString("post_title").ifBlank { null },
+        momentPreview = optString("moment_preview").ifBlank { null },
+        targetType = optString("target_type").ifBlank { "post" },
+        parentId = optLong("parent_id").takeIf { it > 0 },
+        name = optString("name", "访客"),
+        content = optString("content"),
+        status = optString("status", "pending"),
+        isOwner = optBoolean("is_owner"),
+        createdAt = optLong("created_at"),
+    )
 
     private fun dataObject(path: String): JSONObject = envelope(path).getJSONObject("data")
 
-    private fun envelope(path: String): JSONObject {
+    private fun envelope(path: String, method: String = "GET", payload: JSONObject? = null): JSONObject {
         val connection = (URL(buildUrl(path)).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
+            requestMethod = method
             connectTimeout = 10_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-API-Key", apiKey)
-            setRequestProperty("User-Agent", "Mote-Android/0.2.1-beta")
+            setRequestProperty("User-Agent", "Mote-Android/0.3.0")
+            if (payload != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            }
         }
 
         try {
