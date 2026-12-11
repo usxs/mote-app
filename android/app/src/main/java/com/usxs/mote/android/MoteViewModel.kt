@@ -4,13 +4,30 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.usxs.mote.android.data.BindPayload
-import com.usxs.mote.android.data.DashboardSnapshot
+import com.usxs.mote.android.data.Category
+import com.usxs.mote.android.data.CommentSummary
+import com.usxs.mote.android.data.Insights
+import com.usxs.mote.android.data.MediaItem
+import com.usxs.mote.android.data.Moment
+import com.usxs.mote.android.data.MomentInput
+import com.usxs.mote.android.data.MomentSummary
 import com.usxs.mote.android.data.MoteApi
 import com.usxs.mote.android.data.MoteApiException
 import com.usxs.mote.android.data.MoteAuthException
 import com.usxs.mote.android.data.MoteQrPayload
+import com.usxs.mote.android.data.NavGroup
+import com.usxs.mote.android.data.NavGroupInput
+import com.usxs.mote.android.data.NavItemInput
+import com.usxs.mote.android.data.PageInput
+import com.usxs.mote.android.data.PageSummary
+import com.usxs.mote.android.data.PostDetail
+import com.usxs.mote.android.data.PostInput
+import com.usxs.mote.android.data.PostSummary
 import com.usxs.mote.android.data.Session
 import com.usxs.mote.android.data.SessionStore
+import com.usxs.mote.android.data.Site
+import com.usxs.mote.android.data.Stats
+import com.usxs.mote.android.data.Tag
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -20,16 +37,33 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
-sealed interface ScreenState {
-    data object Loading : ScreenState
-    data object Unbound : ScreenState
-    data class Ready(
-        val session: Session,
-        val snapshot: DashboardSnapshot,
-        val offline: Boolean = false,
-        val offlineMessage: String? = null,
-    ) : ScreenState
-    data class Error(val message: String) : ScreenState
+data class MoteUiState(
+    val session: Session? = null,
+    val site: Site? = null,
+    val version: String? = null,
+    val stats: Stats = Stats(0, 0, 0, 0, 0, 0, 0, 0, 0),
+    val insights: Insights? = null,
+    val posts: List<PostSummary> = emptyList(),
+    val moments: List<MomentSummary> = emptyList(),
+    val pendingComments: List<CommentSummary> = emptyList(),
+    val recentComments: List<CommentSummary> = emptyList(),
+    val media: List<MediaItem> = emptyList(),
+    val pages: List<PageSummary> = emptyList(),
+    val navGroups: List<NavGroup> = emptyList(),
+    val connected: Boolean = false,
+    val privateOn: Boolean = false,
+    val lastSyncedAt: Long? = null,
+    val dashboardLoading: Boolean = false,
+    val contentLoading: Boolean = false,
+    val momentsLoading: Boolean = false,
+    val commentsLoading: Boolean = false,
+    val mediaLoading: Boolean = false,
+    val pagesLoading: Boolean = false,
+    val navLoading: Boolean = false,
+    val message: String? = null,
+    val error: String? = null,
+) {
+    val online: Boolean get() = connected && error == null
 }
 
 data class BindState(
@@ -40,8 +74,8 @@ data class BindState(
 
 class MoteViewModel(application: Application) : AndroidViewModel(application) {
     private val store = SessionStore(application)
-    private val _screen = MutableStateFlow<ScreenState>(ScreenState.Loading)
-    val screen: StateFlow<ScreenState> = _screen.asStateFlow()
+    private val _state = MutableStateFlow(MoteUiState())
+    val state: StateFlow<MoteUiState> = _state.asStateFlow()
 
     private val _bindState = MutableStateFlow(BindState())
     val bindState: StateFlow<BindState> = _bindState.asStateFlow()
@@ -55,32 +89,19 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
     fun start() {
         if (started) return
         started = true
-        reload()
-    }
-
-    fun reload() {
-        bootJob?.cancel()
-        bootJob = viewModelScope.launch {
-            _screen.value = ScreenState.Loading
-            val session = store.load()
-            if (session == null) {
-                _screen.value = ScreenState.Unbound
-                return@launch
-            }
-            try {
-                withTimeout(20_000) { loadSession(session) }
-            } catch (_: TimeoutCancellationException) {
-                enterOffline(session, "连接站点超时，已进入离线模式。")
-            }
+        val session = store.load()
+        if (session == null) {
+            _state.value = MoteUiState()
+            return
+        }
+        _state.value = MoteUiState(session = session, dashboardLoading = true)
+        viewModelScope.launch {
+            connect(session, initial = true)
         }
     }
 
-    private suspend fun loadSession(session: Session) {
+    private suspend fun connect(session: Session, initial: Boolean = false) {
         val api = MoteApi(session.baseUrl, session.apiKey)
-
-        // Identity is checked separately so a revoked key never masquerades as
-        // a network failure. Three failures almost always mean the app was
-        // removed in the admin, so return to pairing with an explicit alert.
         var authError: MoteAuthException? = null
         for (attempt in 1..3) {
             try {
@@ -95,62 +116,481 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
                 break
             } catch (error: MoteAuthException) {
                 authError = error
-                if (attempt < 3) delay(700)
+                if (attempt < 3) delay(650)
             } catch (_: TimeoutCancellationException) {
-                enterOffline(session, "连接站点超时，已进入离线模式。")
+                setError("连接站点超时，请检查网络后重试。")
+                if (initial) _state.value = _state.value.copy(dashboardLoading = false)
                 return
             } catch (error: Exception) {
-                enterOffline(session, friendlyNetworkError(error))
+                setError(friendlyNetworkError(error))
+                if (initial) _state.value = _state.value.copy(dashboardLoading = false)
                 return
             }
         }
-        authError?.let {
-            handleAuthFailure(it.message ?: "身份校验失败，请重新绑定站点。")
+        if (authError != null) {
+            handleAuthFailure(authError.message ?: "身份校验失败，请重新绑定站点。")
             return
         }
+        loadDashboard(showLoading = initial)
+    }
 
-        try {
-            val snapshot = withTimeout(20_000) { api.loadDashboard() }
-            _screen.value = ScreenState.Ready(session, snapshot)
-        } catch (error: MoteAuthException) {
-            handleAuthFailure(error.message ?: "身份校验失败，请重新绑定站点。")
-        } catch (_: TimeoutCancellationException) {
-            enterOffline(session, "连接站点超时，已进入离线模式。")
-        } catch (error: Exception) {
-            enterOffline(session, friendlyNetworkError(error))
+    fun reload() {
+        bootJob?.cancel()
+        val session = _state.value.session ?: store.load()
+        if (session == null) {
+            _state.value = MoteUiState()
+            return
+        }
+        bootJob = viewModelScope.launch {
+            _state.value = _state.value.copy(session = session, dashboardLoading = true, error = null)
+            connect(session, initial = true)
         }
     }
 
-    private fun handleAuthFailure(message: String) {
-        store.clear()
-        _screen.value = ScreenState.Unbound
-        _bindState.value = BindState(error = message, authError = message)
+    fun refreshAll() {
+        if (_refreshing.value) return
+        _refreshing.value = true
+        viewModelScope.launch {
+            try {
+                loadDashboard(showLoading = false)
+                loadPages()
+                loadNav()
+            } finally {
+                _refreshing.value = false
+            }
+        }
     }
 
-    private fun enterOffline(session: Session, message: String) {
-        _screen.value = ScreenState.Ready(
-            session = session,
-            snapshot = offlineSnapshot(session),
-            offline = true,
-            offlineMessage = message,
-        )
+    fun loadDashboard(showLoading: Boolean = true) {
+        val session = _state.value.session ?: return
+        val api = MoteApi(session.baseUrl, session.apiKey)
+        viewModelScope.launch {
+            if (showLoading) _state.value = _state.value.copy(dashboardLoading = true, error = null)
+            try {
+                val snapshot = withTimeout(25_000) { api.loadDashboard() }
+                val stats = snapshot.stats
+                _state.value = _state.value.copy(
+                    session = session,
+                    site = snapshot.site,
+                    version = snapshot.version,
+                    stats = stats,
+                    insights = snapshot.insights,
+                    posts = snapshot.posts,
+                    moments = snapshot.moments,
+                    pendingComments = snapshot.comments.filter { it.status == "pending" },
+                    recentComments = snapshot.comments,
+                    connected = true,
+                    privateOn = snapshot.site.isPrivate,
+                    lastSyncedAt = System.currentTimeMillis() / 1000,
+                    dashboardLoading = false,
+                    error = null,
+                )
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败，请重新绑定站点。")
+            } catch (_: TimeoutCancellationException) {
+                _state.value = _state.value.copy(dashboardLoading = false, error = "连接站点超时。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(dashboardLoading = false, error = friendlyNetworkError(error))
+            }
+        }
     }
 
-    private fun offlineSnapshot(session: Session): DashboardSnapshot = DashboardSnapshot(
-        site = com.usxs.mote.android.data.Site(
-            title = "Mote",
-            description = null,
-            siteUrl = session.baseUrl,
-            logo = null,
-            isPrivate = false,
-        ),
-        stats = com.usxs.mote.android.data.Stats(0, 0, 0, 0, 0, 0, 0, 0, 0),
-        version = null,
-        posts = emptyList(),
-        moments = emptyList(),
-        comments = emptyList(),
-        insights = null,
-    )
+    fun loadContent() {
+        val session = _state.value.session ?: return
+        val api = MoteApi(session.baseUrl, session.apiKey)
+        viewModelScope.launch {
+            _state.value = _state.value.copy(contentLoading = true, error = null)
+            try {
+                val posts = api.posts(limit = 80)
+                val stats = api.statsPayload().first
+                _state.value = _state.value.copy(posts = posts, stats = stats, contentLoading = false)
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(contentLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun loadMoments() {
+        val session = _state.value.session ?: return
+        val api = MoteApi(session.baseUrl, session.apiKey)
+        viewModelScope.launch {
+            _state.value = _state.value.copy(momentsLoading = true, error = null)
+            try {
+                val moments = api.moments()
+                _state.value = _state.value.copy(
+                    moments = moments.map {
+                        MomentSummary(
+                            id = it.id,
+                            content = it.content,
+                            createdAt = it.createdAt,
+                            likeCount = it.likeCount,
+                            commentCount = it.commentCount,
+                            pendingCommentCount = it.pendingCommentCount,
+                            status = it.status,
+                            images = it.images,
+                        )
+                    },
+                    momentsLoading = false,
+                )
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(momentsLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun loadComments(status: String = "") {
+        val session = _state.value.session ?: return
+        val api = MoteApi(session.baseUrl, session.apiKey)
+        viewModelScope.launch {
+            _state.value = _state.value.copy(commentsLoading = true, error = null)
+            try {
+                val comments = api.comments(status = status)
+                _state.value = _state.value.copy(
+                    pendingComments = comments.filter { it.status == "pending" },
+                    recentComments = comments,
+                    commentsLoading = false,
+                )
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(commentsLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun loadMedia(query: String = "") {
+        val session = _state.value.session ?: return
+        val api = MoteApi(session.baseUrl, session.apiKey)
+        viewModelScope.launch {
+            _state.value = _state.value.copy(mediaLoading = true, error = null)
+            try {
+                val page = api.media(query = query)
+                _state.value = _state.value.copy(media = page.items, mediaLoading = false)
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(mediaLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun loadPages() {
+        val session = _state.value.session ?: return
+        val api = MoteApi(session.baseUrl, session.apiKey)
+        viewModelScope.launch {
+            _state.value = _state.value.copy(pagesLoading = true, error = null)
+            try {
+                val pages = api.pages()
+                _state.value = _state.value.copy(pages = pages, pagesLoading = false)
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(pagesLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun loadNav() {
+        val session = _state.value.session ?: return
+        val api = MoteApi(session.baseUrl, session.apiKey)
+        viewModelScope.launch {
+            _state.value = _state.value.copy(navLoading = true, error = null)
+            try {
+                val groups = api.nav()
+                _state.value = _state.value.copy(navGroups = groups, navLoading = false)
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(navLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun publishPost(
+        input: PostInput,
+        id: Long? = null,
+        onDone: (PostDetail) -> Unit = {},
+        onFailure: () -> Unit = {},
+    ) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val api = MoteApi(session.baseUrl, session.apiKey)
+                val detail = if (id == null) api.createPost(input) else api.updatePost(id, input)
+                _state.value = _state.value.copy(message = if (id == null) "文章已创建" else "文章已保存")
+                loadContent()
+                loadDashboard(showLoading = false)
+                onDone(detail)
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "保存失败。")
+                onFailure()
+            }
+        }
+    }
+
+    fun deletePost(id: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).deletePost(id)
+                _state.value = _state.value.copy(message = "文章已删除")
+                loadContent()
+                loadDashboard(showLoading = false)
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun saveMoment(
+        input: MomentInput,
+        id: Long? = null,
+        onDone: (Moment) -> Unit = {},
+        onFailure: () -> Unit = {},
+    ) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val api = MoteApi(session.baseUrl, session.apiKey)
+                val moment = if (id == null) api.createMoment(input) else api.updateMoment(id, input)
+                _state.value = _state.value.copy(message = if (id == null) "瞬间已发布" else "瞬间已保存")
+                loadMoments()
+                loadDashboard(showLoading = false)
+                onDone(moment)
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "保存失败。")
+                onFailure()
+            }
+        }
+    }
+
+    fun deleteMoment(id: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).deleteMoment(id)
+                _state.value = _state.value.copy(message = "瞬间已删除")
+                loadMoments()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun replyToMoment(momentId: Long, content: String, onDone: () -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).replyToMoment(momentId, content)
+                _state.value = _state.value.copy(message = "评论已回复")
+                onDone()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "回复失败。")
+            }
+        }
+    }
+
+    fun replyToComment(commentId: Long, content: String, onDone: () -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).replyToComment(commentId, content)
+                _state.value = _state.value.copy(message = "回复已发送")
+                onDone()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "回复失败。")
+            }
+        }
+    }
+
+    fun setCommentStatus(id: Long, status: String) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).updateCommentStatus(id, status)
+                _state.value = _state.value.copy(message = "评论状态已更新")
+                loadComments()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "更新失败。")
+            }
+        }
+    }
+
+    fun deleteComment(id: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).deleteComment(id)
+                _state.value = _state.value.copy(message = "评论已删除")
+                loadComments()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun uploadMedia(bytes: ByteArray, filename: String, mime: String, onDone: (MediaItem) -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val item = MoteApi(session.baseUrl, session.apiKey).uploadMedia(bytes, filename, mime)
+                _state.value = _state.value.copy(message = "图片已上传")
+                loadMedia()
+                onDone(item)
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "上传失败。")
+            }
+        }
+    }
+
+    fun deleteMedia(id: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).deleteMedia(id)
+                _state.value = _state.value.copy(message = "图片已删除")
+                loadMedia()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun savePage(input: PageInput, id: Long? = null, onDone: () -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val api = MoteApi(session.baseUrl, session.apiKey)
+                if (id == null) api.createPage(input) else api.updatePage(id, input)
+                _state.value = _state.value.copy(message = "页面已保存")
+                loadPages()
+                onDone()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "保存失败。")
+            }
+        }
+    }
+
+    fun deletePage(id: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).deletePage(id)
+                _state.value = _state.value.copy(message = "页面已删除")
+                loadPages()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun saveNavGroup(input: NavGroupInput, id: Long? = null, onDone: () -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val api = MoteApi(session.baseUrl, session.apiKey)
+                if (id == null) api.createNavGroup(input) else api.updateNavGroup(id, input)
+                _state.value = _state.value.copy(message = "分组已保存")
+                loadNav()
+                onDone()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "保存失败。")
+            }
+        }
+    }
+
+    fun deleteNavGroup(id: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).deleteNavGroup(id)
+                _state.value = _state.value.copy(message = "分组已删除")
+                loadNav()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun saveNavItem(input: NavItemInput, id: Long? = null, onDone: () -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val api = MoteApi(session.baseUrl, session.apiKey)
+                if (id == null) api.createNavItem(input) else api.updateNavItem(id, input)
+                _state.value = _state.value.copy(message = "导航已保存")
+                loadNav()
+                onDone()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "保存失败。")
+            }
+        }
+    }
+
+    fun reorderNav(groupIds: List<Long>, itemIds: List<Long>, onDone: () -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).reorderNav(groupIds, itemIds)
+                loadNav()
+                onDone()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "排序失败。")
+            }
+        }
+    }
+
+    fun deleteNavItem(id: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).deleteNavItem(id)
+                _state.value = _state.value.copy(message = "导航已删除")
+                loadNav()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun post(id: Long, onResult: (PostDetail) -> Unit, onFailure: (String) -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                onResult(MoteApi(session.baseUrl, session.apiKey).post(id))
+            } catch (error: Exception) {
+                onFailure(error.localizedMessage ?: "加载失败。")
+            }
+        }
+    }
+
+    fun categories(onResult: (List<Category>) -> Unit) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            runCatching { MoteApi(session.baseUrl, session.apiKey).categories() }
+                .onSuccess(onResult)
+        }
+    }
+
+    fun tags(onResult: (List<Tag>) -> Unit) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            runCatching { MoteApi(session.baseUrl, session.apiKey).tags() }
+                .onSuccess(onResult)
+        }
+    }
+
+    fun momentComments(momentId: Long, onResult: (List<CommentSummary>) -> Unit) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            runCatching { MoteApi(session.baseUrl, session.apiKey).momentComments(momentId) }
+                .onSuccess(onResult)
+        }
+    }
 
     fun bind(rawPayload: String) {
         if (_bindState.value.busy) return
@@ -187,19 +627,17 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
                 if (me.optString("scope") != "write") {
                     throw MoteApiException("该 Key 只有只读权限，请使用写入权限的 Key。")
                 }
-                api.siteInfo()
+                val site = api.siteInfo()
                 val session = Session(payload.baseUrl, payload.apiKey)
                 store.save(session)
                 _bindState.value = BindState()
-                _screen.value = ScreenState.Loading
-                loadSession(session)
+                _state.value = MoteUiState(session = session, site = site, dashboardLoading = true)
+                loadDashboard(showLoading = true)
             } catch (error: MoteAuthException) {
                 _bindState.value = BindState(
                     error = error.message ?: "认证失败，请重新绑定站点。",
                     authError = error.message ?: "认证失败，请重新绑定站点。",
                 )
-            } catch (error: MoteApiException) {
-                _bindState.value = BindState(error = error.message ?: "绑定失败。")
             } catch (error: Exception) {
                 _bindState.value = BindState(error = friendlyNetworkError(error))
             }
@@ -207,54 +645,35 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearBindError() {
-        if (!_bindState.value.busy && _bindState.value.error != null) {
-            _bindState.value = BindState()
-        }
+        if (!_bindState.value.busy) _bindState.value = _bindState.value.copy(error = null)
     }
 
     fun clearAuthError() {
-        if (!_bindState.value.busy) {
-            _bindState.value = _bindState.value.copy(authError = null)
-        }
+        if (!_bindState.value.busy) _bindState.value = _bindState.value.copy(authError = null)
     }
 
     fun unbind() {
         store.clear()
-        _screen.value = ScreenState.Unbound
+        _state.value = MoteUiState()
         _bindState.value = BindState()
     }
 
-    fun refresh() {
-        val ready = _screen.value as? ScreenState.Ready ?: return
-        if (_refreshing.value) return
-        _refreshing.value = true
-        viewModelScope.launch {
-            try {
-                val api = MoteApi(ready.session.baseUrl, ready.session.apiKey)
-                for (attempt in 1..3) {
-                    try {
-                        val snapshot = withTimeout(20_000) { api.loadDashboard() }
-                        _screen.value = ScreenState.Ready(ready.session, snapshot)
-                        return@launch
-                    } catch (error: MoteAuthException) {
-                        if (attempt < 3) {
-                            delay(700)
-                        } else {
-                            handleAuthFailure(error.message ?: "身份校验失败，请重新绑定站点。")
-                            return@launch
-                        }
-                    }
-                }
-            } catch (error: Exception) {
-                // Keep the complete snapshot visible; refresh never replaces it with a half page.
-                _screen.value = ready.copy(
-                    offline = true,
-                    offlineMessage = friendlyNetworkError(error),
-                )
-            } finally {
-                _refreshing.value = false
-            }
-        }
+    fun clearMessage() {
+        _state.value = _state.value.copy(message = null)
+    }
+
+    fun clearError() {
+        _state.value = _state.value.copy(error = null)
+    }
+
+    private fun setError(message: String) {
+        _state.value = _state.value.copy(error = message)
+    }
+
+    private fun handleAuthFailure(message: String) {
+        store.clear()
+        _state.value = MoteUiState()
+        _bindState.value = BindState(error = message, authError = message)
     }
 
     private fun friendlyNetworkError(error: Exception): String {

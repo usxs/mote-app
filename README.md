@@ -4,18 +4,19 @@
 
 <img src="Design/AppIcon/renders/orbit.png" width="96" align="right" alt="Mote icon">
 
-Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API，零第三方网络依赖。
+Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API。网络请求仍由各自内置的 URLSession / HttpURLConnection 完成；Android 额外使用 Coil 加载需要鉴权的远端图片。
 
-**当前版本：0.3.2 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**当前版本：0.3.3 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
 <p align="center">
   <img src="docs/screenshots/editor.png" width="220" alt="iOS Markdown editor">
   <img src="docs/screenshots/more.png" width="220" alt="iOS More">
-  <img src="docs/screenshots/android-bind.png" width="220" alt="Android bind">
   <img src="docs/screenshots/android-dashboard.png" width="220" alt="Android dashboard">
-  <img src="docs/screenshots/android-wide.png" width="320" alt="Android foldable dashboard">
+  <img src="docs/screenshots/android-dark.png" width="220" alt="Android dark mode">
+  <img src="docs/screenshots/android-editor.png" width="220" alt="Android Markdown editor">
+  <img src="docs/screenshots/android-moments.png" width="220" alt="Android moments">
 </p>
 
 ## 中文
@@ -27,31 +28,32 @@ Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI
 | iPhone | Beta | iOS 17+，竖屏手机布局，原生键盘 Markdown 工具栏 |
 | iPadOS | Beta | 自适应宽屏布局、四列统计、横竖屏 |
 | iPhone Duo / 折叠屏 iPhone | Beta | 按可用宽度自适应，展开后自动使用宽屏布局 |
-| Android 手机 | Beta | Android 8.0+，Material 3 |
-| Android 折叠屏 / 平板 | Beta | 宽度 ≥ 620dp 或检测到分离式折痕时切换侧栏 + 多列 |
+| Android 手机 | Beta | Android 8.0+，Material 3，深色模式 + 液态玻璃底栏 |
+| Android 折叠屏 / 平板 | Beta | 宽屏内容居中限宽 760dp；暂未提供 iPad 式侧栏双栏 |
 | HarmonyOS | 暂未提供 | 当前环境没有 DevEco Studio / HarmonyOS SDK，按计划取消 |
 
-Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定、启动门控、概览仪表盘、五项底栏与详情页；折叠屏按宽度和折痕自动切换单栏 / 侧栏多列。HarmonyOS 因当前环境没有 DevEco Studio / HarmonyOS SDK，按计划取消。
+Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定、启动门控、概览仪表盘、五项底栏与详情页。两端都提供完整的文章 / 瞬间 / 评论 / 媒体 / 页面 / 导航管理流程，不再区分“只读端”和“创作端”。HarmonyOS 因当前环境没有 DevEco Studio / HarmonyOS SDK，按计划取消。
 
 ### 功能
 
 - **统一启动门控**：读取 Keychain / Android Keystore、校验站点、拉取仪表盘完整快照后才显示主界面；正常连接时不会渲染默认域名或半成品卡片，断网时改用带“未连接”横幅的离线主界面。
 - **超时与离线**：启动最多等待 20 秒；超时或断网时进入主界面并显示“未连接”横幅，可随时重试；身份校验连续失败 3 次会回到扫码页并弹窗提示。
 - **扫码绑定**：VisionKit / CameraX 扫描后台生成的二维码，校验 `GET /api/auth/me` 的 `scope == "write"` 后加密保存；兼容 `mote://bind?url=...&key=...` 与手动输入。
-- **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势、最近动态；iPad 与 Android 折叠屏使用自适应侧栏 + 多列。
-- **内容创作（iOS / iPadOS）**：文章分页筛选、Markdown 编辑器、本地草稿、服务端渲染预览、封面与正文图片上传。
-- **瞬间 / 评论 / 媒体 / 页面 / 导航（iOS / iPadOS）**：完整移动端管理流程。
+- **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势、最近动态；iPad 使用自适应侧栏 + 多列，Android 宽屏居中限宽。
+- **内容创作（双端）**：文章分页筛选、Markdown 编辑器、本地草稿、服务端渲染预览、封面与正文图片上传、分类 / 标签 / 定时发布 / 置顶 / 评论开关 / 隐藏 / 加密。
+- **瞬间 / 评论 / 媒体 / 页面 / 导航（双端）**：完整移动端管理流程，包括快速发布、草稿、多图、评论审核与回复、媒体上传/删除、页面编辑和导航分组排序。
 - **瞬间互动（双端）**：查看点赞数 / 评论数 / 待审数，展开评论并回复；站长回复显示认证徽章。
+- **深色与动效（双端）**：跟随系统或手动切换浅色 / 深色；Android 五项底栏使用液态玻璃材质，页面切换、卡片入场与按钮按压采用克制的原生动效。
 - **启动快照保护**：App 进入后台时覆盖为品牌奶油色，避免系统启动快照泄露旧页面或造成冷启动闪烁。
 
 ### 下载
 
 从 [Releases](https://github.com/usxs/mote-app/releases/latest) 下载：
 
-- `Mote-0.3.2-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
-- `Mote-Android-0.3.2.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
-- `Mote-0.3.2-source.zip`：双端源码快照。
-- `SHA256SUMS-0.3.2.txt`：校验和。
+- `Mote-0.3.3-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
+- `Mote-Android-0.3.3.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
+- `Mote-0.3.3-source.zip`：双端源码快照。
+- `SHA256SUMS-0.3.3.txt`：校验和。
 
 #### iOS / iPadOS
 
@@ -95,8 +97,8 @@ iOS 与 Android 都采用同一套状态机：
 - 绑定二维码等同于超级管理员凭证。每次生成都会创建新的 `write` Key，明文只展示一次。
 - 绑定前必须校验 `authenticated == true` 与 `scope == "write"`。
 - 解绑只清除本机凭据；服务端对应的 API Key 仍需在后台手动删除。
-- 私有站点媒体通过带 `X-API-Key` 的 `URLRequest` 加载，不使用无法附加 Header 的 `AsyncImage`。
-- Android Release 仅允许 HTTPS；debug 构建才放行局域网 HTTP。
+- 私有站点媒体通过带 `X-API-Key` 的请求加载；iOS 使用 `URLRequest`，Android 使用自带的 `MoteImage`，不使用无法附加 Header 的默认图片组件。
+- Android 允许自托管场景下的局域网 HTTP（Manifest 显式开启 cleartext），公网部署仍建议使用 HTTPS。
 
 ### 构建
 
@@ -117,7 +119,7 @@ cd android
 ./gradlew assembleRelease
 ```
 
-需要 JDK 17、Android SDK 35。产物位于 `android/app/build/outputs/apk/release/app-release.apk`。
+需要 JDK 17、Android SDK 36。产物位于 `android/app/build/outputs/apk/release/app-release.apk`。
 
 ### 主题
 
@@ -147,6 +149,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.3.3`：Android 新增深色模式、液态玻璃五项底栏与页面动效；补齐文章编辑、瞬间发布 / 编辑 / 草稿 / 多图、评论审核与回复、媒体上传、页面和导航管理，与 iOS 使用同一套业务逻辑；修正仪表盘把连接状态误写成“已发布”的问题；瞬间图标与 iOS 对齐为横向闪电。
 - `0.3.2`：修复瞬间列表图片溢出卡片的问题：单图保持 240pt 上限，宽图 / 竖图 / 多图网格均按内容区裁切，不再侵入卡片内边距或越过卡片边界。
 - `0.3.1`：修复瞬间列表在待审数为 0 时因缺少 `pending_comment_count` 导致的“无法解析数据”；启动页改为本地化“Mote / 正在连接站点…”，支持系统浅色 / 深色；启动最多等待 20 秒，超时或断网进入主界面并显示“未连接”横幅；身份校验连续失败 3 次回到扫码页并弹窗提示。
 - `0.3.0`：瞬间支持点赞与评论；双端显示点赞 / 评论 / 待审数量，支持查看评论与站长回复；站长回复显示认证徽章；评论列表标注目标文章或瞬间。
@@ -167,9 +170,9 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 ### Overview
 
-Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API and ship zero third-party networking dependencies.
+Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API. Networking stays on URLSession / HttpURLConnection; Android additionally uses Coil for authenticated remote images.
 
-**Version 0.3.2 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**Version 0.3.3 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
@@ -180,28 +183,30 @@ Native multi-platform admin clients for self-hosted [Mote](https://github.com/us
 | iPhone | Beta | iOS 17+, native Liquid Glass Markdown keyboard toolbar |
 | iPadOS | Beta | Adaptive wide layout, four-column metrics, portrait + landscape |
 | iPhone Duo / foldable iPhone | Beta | Responds to available width; wide layout when unfolded |
-| Android phones | Beta | Android 8.0+, Material 3 |
-| Android foldables / tablets | Beta | Sidebar + multi-column layout at ≥ 620dp or when a separating fold is present |
+| Android phones | Beta | Android 8.0+, Material 3, dark mode, Liquid Glass bottom bar |
+| Android foldables / tablets | Beta | Content centered at a 760dp max width; no iPad-style sidebar yet |
 | HarmonyOS | Not available | No DevEco Studio / HarmonyOS SDK in the build environment; cancelled by design |
 
-The Android client mirrors the iOS information architecture and visual system: QR-first pairing, launch gating, the overview dashboard, a five-tab bottom bar, and content/moments/comments detail pages. Foldables switch between compact and sidebar + multi-column layouts from the current width and hinge state. Authoring remains iOS/iPadOS-only in this beta.
+The Android client mirrors the iOS information architecture and visual system: QR-first pairing, launch gating, the overview dashboard, a five-tab bottom bar, and full detail flows. Both clients now support the complete authoring and moderation workflow for posts, moments, comments, media, pages, and navigation.
 
 ### Highlights
 
 - **Launch gate:** credentials, site metadata, and the complete dashboard snapshot must be ready before the main UI mounts; on a dead connection the app opens an offline shell with a banner. No default hostname or half-filled cards are rendered during loading.
 - **Timeout + offline:** launch waits up to 20 seconds; on timeout or network failure the shell opens with an “Offline” banner and retry. Three failed identity checks return to pairing with an alert.
 - **Pairing:** QR scan with `GET /api/auth/me` scope validation, Keychain on Apple platforms, Android Keystore AES-GCM on Android.
-- **Adaptive layout:** iPad four-column metrics and landscape; Android two-pane layout driven by width or a separating fold.
+- **Adaptive layout:** iPad four-column metrics and landscape; Android centers wide content at a 760dp max width.
+- **Authoring on both platforms:** Markdown editor, preview, covers and inline images, categories/tags, scheduling, pinning, comments, visibility, and encryption on iOS and Android.
+- **Dark mode + motion:** system or manual light/dark appearance; Android uses a Liquid Glass five-tab bar with restrained page, card, and press animations.
 - **Snapshot privacy:** the app covers itself with the brand canvas when backgrounded, so launch snapshots never expose an old screen.
 
 ### Downloads
 
 From [Releases](https://github.com/usxs/mote-app/releases/latest):
 
-- `Mote-0.3.2-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
-- `Mote-Android-0.3.2.apk` — debug-signed Android beta for sideloading.
-- `Mote-0.3.2-source.zip` — source snapshot for both clients.
-- `SHA256SUMS-0.3.2.txt` — checksums.
+- `Mote-0.3.3-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
+- `Mote-Android-0.3.3.apk` — debug-signed Android beta for sideloading.
+- `Mote-0.3.3-source.zip` — source snapshot for both clients.
+- `SHA256SUMS-0.3.3.txt` — checksums.
 
 ### Build
 
@@ -218,7 +223,7 @@ cd android
 ./gradlew assembleRelease
 ```
 
-Android requires JDK 17 and Android SDK 35.
+Android requires JDK 17 and Android SDK 36.
 
 ### Theme
 
@@ -228,6 +233,7 @@ Android requires JDK 17 and Android SDK 35.
 
 ### Changelog
 
+- `0.3.3` — Android gained dark mode, a Liquid Glass five-tab bar, and page transitions; added full post editor, moment composer/editor/drafts/multi-image upload, comment moderation and replies, media upload, pages, and navigation management with the same business logic as iOS; fixed the dashboard showing a hard-coded “Published” state; aligned the Moments bolt icon with iOS.
 - `0.3.2` — Fixed Moment images overflowing their card: single images stay capped at 240pt, while wide, tall, and multi-image grids are clipped to the content column and never cross the card padding or bounds.
 - `0.3.1` — Fixed the Moments list failing to decode when `pending_comment_count` is omitted (zero pending); localized launch screen (“Mote / Connecting…”), dynamic light/dark launch colors, 20-second timeout with an offline shell and retry banner, and three failed identity checks returning to pairing with an alert.
 - `0.3.0` — Moments now support likes and comments; both clients show like/comment/pending counts, comment lists, and owner replies with a verified badge; comment rows label their target post or moment.

@@ -6,6 +6,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
@@ -41,6 +42,8 @@ data class PostSummary(
     val title: String,
     val status: String,
     val updatedAt: Long,
+    val category: String? = null,
+    val views: Long = 0,
 )
 
 data class MomentSummary(
@@ -50,6 +53,8 @@ data class MomentSummary(
     val likeCount: Long = 0,
     val commentCount: Long = 0,
     val pendingCommentCount: Long = 0,
+    val status: String = "published",
+    val images: List<String> = emptyList(),
 )
 
 data class CommentSummary(
@@ -66,8 +71,9 @@ data class CommentSummary(
     val isOwner: Boolean,
     val createdAt: Long,
 ) {
+    val isMoment: Boolean get() = targetType == "moment" || momentId != null
     val targetLabel: String
-        get() = if (targetType == "moment") {
+        get() = if (isMoment) {
             "瞬间" + momentPreview.orEmpty().take(40).let { if (it.isBlank()) "" else " · $it" }
         } else {
             postTitle ?: "未关联文章"
@@ -101,6 +107,231 @@ data class DashboardSnapshot(
 )
 
 data class BindPayload(val baseUrl: String, val apiKey: String)
+
+data class Category(
+    val id: Long,
+    val name: String,
+    val slug: String,
+    val postCount: Long = 0,
+)
+
+data class Tag(
+    val id: Long,
+    val name: String,
+    val slug: String,
+    val postCount: Long = 0,
+)
+
+data class PostDetail(
+    val id: Long,
+    val slug: String,
+    val title: String,
+    val excerpt: String,
+    val content: String?,
+    val contentHtml: String?,
+    val cover: String,
+    val categoryId: Long?,
+    val category: String?,
+    val tags: List<Tag>,
+    val status: String,
+    val pinned: Boolean,
+    val allowComments: Boolean,
+    val hidden: Boolean,
+    val encrypted: Boolean,
+    val encHint: String?,
+    val locked: Boolean,
+    val views: Long,
+    val publishedAt: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+data class PostInput(
+    val slug: String,
+    val title: String,
+    val excerpt: String,
+    val content: String,
+    val cover: String,
+    val categoryId: Long?,
+    val tags: List<String>,
+    val status: String,
+    val pinned: Boolean,
+    val allowComments: Boolean,
+    val hidden: Boolean,
+    val encrypted: Boolean,
+    val encHint: String,
+    val encPassword: String,
+    val publishedAt: Long,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("slug", slug)
+        put("title", title)
+        put("excerpt", excerpt)
+        put("content", content)
+        put("cover", cover)
+        put("category_id", categoryId ?: JSONObject.NULL)
+        put("tags", JSONArray(tags))
+        put("status", status)
+        put("pinned", pinned)
+        put("allow_comments", allowComments)
+        put("hidden", hidden)
+        put("encrypted", encrypted)
+        put("enc_hint", encHint)
+        if (encPassword.isNotBlank()) put("enc_password", encPassword)
+        put("published_at", publishedAt)
+    }
+
+    companion object {
+        fun from(detail: PostDetail): PostInput = PostInput(
+            slug = detail.slug,
+            title = detail.title,
+            excerpt = detail.excerpt,
+            content = detail.content.orEmpty(),
+            cover = detail.cover,
+            categoryId = detail.categoryId,
+            tags = detail.tags.map { it.name },
+            status = detail.status,
+            pinned = detail.pinned,
+            allowComments = detail.allowComments,
+            hidden = detail.hidden,
+            encrypted = detail.encrypted,
+            encHint = detail.encHint.orEmpty(),
+            encPassword = "",
+            publishedAt = detail.publishedAt,
+        )
+    }
+}
+
+data class Moment(
+    val id: Long,
+    val content: String,
+    val images: List<String>,
+    val status: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val likeCount: Long,
+    val commentCount: Long,
+    val pendingCommentCount: Long,
+)
+
+data class MomentInput(
+    val content: String,
+    val images: List<String>,
+    val status: String,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("content", content)
+        put("images", JSONArray(images))
+        put("status", status)
+    }
+}
+
+data class MediaItem(
+    val id: Long,
+    val path: String,
+    val filename: String,
+    val mime: String,
+    val size: Long,
+    val width: Int?,
+    val height: Int?,
+    val thumbnail: String?,
+    val createdAt: Long,
+) {
+    val previewPath: String get() = thumbnail?.takeIf { it.isNotBlank() } ?: path
+}
+
+data class MediaPage(
+    val items: List<MediaItem>,
+    val page: Int,
+    val totalPages: Int,
+)
+
+data class PageSummary(
+    val id: Long,
+    val slug: String,
+    val title: String,
+    val status: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+data class PageDetail(
+    val id: Long,
+    val slug: String,
+    val title: String,
+    val content: String,
+    val status: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+data class PageInput(
+    val slug: String,
+    val title: String,
+    val content: String,
+    val status: String,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("slug", slug)
+        put("title", title)
+        put("content", content)
+        put("status", status)
+    }
+}
+
+data class NavItem(
+    val id: Long,
+    val groupId: Long,
+    val name: String,
+    val url: String,
+    val icon: String,
+    val description: String,
+    val sort: Int,
+)
+
+data class NavGroup(
+    val id: Long,
+    val name: String,
+    val slug: String,
+    val description: String,
+    val sort: Int,
+    val collapsed: Boolean,
+    val items: List<NavItem>,
+)
+
+data class NavGroupInput(
+    val name: String,
+    val slug: String,
+    val description: String,
+    val sort: Int,
+    val collapsed: Boolean,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("name", name)
+        put("slug", slug)
+        put("description", description)
+        put("sort", sort)
+        put("collapsed", collapsed)
+    }
+}
+
+data class NavItemInput(
+    val groupId: Long,
+    val name: String,
+    val url: String,
+    val icon: String,
+    val description: String,
+    val sort: Int,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("group_id", groupId)
+        put("name", name)
+        put("url", url)
+        put("icon", icon)
+        put("description", description)
+        put("sort", sort)
+    }
+}
 
 class MoteApiException(message: String) : Exception(message)
 
@@ -233,27 +464,101 @@ class MoteApi(
     }
 
     suspend fun recentPosts(): List<PostSummary> = withContext(Dispatchers.IO) {
-        envelope("api/admin/posts?page=1&limit=40").optJSONArray("data").objects().mapNotNull { item ->
-            PostSummary(
-                id = item.optLong("id"),
-                title = item.optString("title", "未命名"),
-                status = item.optString("status", "draft"),
-                updatedAt = item.optLong("updated_at"),
+        posts(page = 1, limit = 40)
+    }
+
+    suspend fun posts(
+        page: Int = 1,
+        limit: Int = 40,
+        query: String = "",
+        status: String = "",
+        category: String = "",
+        tag: String = "",
+    ): List<PostSummary> = withContext(Dispatchers.IO) {
+        val params = buildList {
+            add("page=$page")
+            add("limit=$limit")
+            if (query.isNotBlank()) add("q=${encodeQuery(query)}")
+            if (status.isNotBlank()) add("status=${encodeQuery(status)}")
+            if (category.isNotBlank()) add("category=${encodeQuery(category)}")
+            if (tag.isNotBlank()) add("tag=${encodeQuery(tag)}")
+        }
+        envelope("api/admin/posts?${params.joinToString("&")}")
+            .optJSONArray("data").objects().map { it.toPostSummary() }
+    }
+
+    suspend fun post(id: Long): PostDetail = withContext(Dispatchers.IO) {
+        envelope("api/admin/posts/$id").getJSONObject("data").toPostDetail()
+    }
+
+    suspend fun createPost(input: PostInput): PostDetail = withContext(Dispatchers.IO) {
+        envelope("api/admin/posts", "POST", input.toJson()).getJSONObject("data").toPostDetail()
+    }
+
+    suspend fun updatePost(id: Long, input: PostInput): PostDetail = withContext(Dispatchers.IO) {
+        envelope("api/admin/posts/$id", "PUT", input.toJson()).getJSONObject("data").toPostDetail()
+    }
+
+    suspend fun deletePost(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/posts/$id", "DELETE")
+        Unit
+    }
+
+    suspend fun unlockPost(id: Long, password: String): String = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("password", password)
+        envelope("api/admin/posts/$id/unlock", "POST", body)
+            .getJSONObject("data")
+            .optString("content")
+    }
+
+    suspend fun preview(content: String): String = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("content", content)
+        envelope("api/admin/preview", "POST", body)
+            .getJSONObject("data")
+            .optString("html")
+    }
+
+    suspend fun categories(): List<Category> = withContext(Dispatchers.IO) {
+        envelope("api/admin/categories").optJSONArray("data").objects().map {
+            Category(
+                id = it.optLong("id"),
+                name = it.optString("name", "未命名"),
+                slug = it.optString("slug"),
+                postCount = it.optLong("post_count"),
+            )
+        }
+    }
+
+    suspend fun tags(): List<Tag> = withContext(Dispatchers.IO) {
+        envelope("api/admin/tags").optJSONArray("data").objects().map {
+            Tag(
+                id = it.optLong("id"),
+                name = it.optString("name", "未命名"),
+                slug = it.optString("slug"),
+                postCount = it.optLong("post_count"),
             )
         }
     }
 
     suspend fun recentMoments(): List<MomentSummary> = withContext(Dispatchers.IO) {
-        envelope("api/admin/moments").optJSONArray("data").objects().mapNotNull { item ->
-            MomentSummary(
-                id = item.optLong("id"),
-                content = item.optString("content"),
-                createdAt = item.optLong("created_at"),
-                likeCount = item.optLong("like_count"),
-                commentCount = item.optLong("comment_count"),
-                pendingCommentCount = item.optLong("pending_comment_count"),
-            )
-        }
+        envelope("api/admin/moments").optJSONArray("data").objects().map { it.toMomentSummary() }
+    }
+
+    suspend fun moments(): List<Moment> = withContext(Dispatchers.IO) {
+        envelope("api/admin/moments").optJSONArray("data").objects().map { it.toMoment() }
+    }
+
+    suspend fun createMoment(input: MomentInput): Moment = withContext(Dispatchers.IO) {
+        envelope("api/admin/moments", "POST", input.toJson()).getJSONObject("data").toMoment()
+    }
+
+    suspend fun updateMoment(id: Long, input: MomentInput): Moment = withContext(Dispatchers.IO) {
+        envelope("api/admin/moments/$id", "PUT", input.toJson()).getJSONObject("data").toMoment()
+    }
+
+    suspend fun deleteMoment(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/moments/$id", "DELETE")
+        Unit
     }
 
     suspend fun momentComments(momentId: Long): List<CommentSummary> = withContext(Dispatchers.IO) {
@@ -269,14 +574,248 @@ class MoteApi(
 
     suspend fun replyToMoment(momentId: Long, content: String): CommentSummary = withContext(Dispatchers.IO) {
         val body = JSONObject().put("content", content)
-        envelope("api/admin/moments/$momentId/comments", "POST", body)
-            .getJSONObject("data")
-            .toCommentSummary()
+        runCatching {
+            envelope("api/admin/moments/$momentId/reply", "POST", body)
+                .getJSONObject("data")
+                .toCommentSummary()
+        }.getOrElse {
+            // Older Mote builds exposed the same action under /comments.
+            envelope("api/admin/moments/$momentId/comments", "POST", body)
+                .getJSONObject("data")
+                .toCommentSummary()
+        }
     }
+
+    suspend fun comments(page: Int = 1, limit: Int = 40, status: String = ""): List<CommentSummary> =
+        withContext(Dispatchers.IO) {
+            val suffix = if (status.isBlank()) "" else "&status=${encodeQuery(status)}"
+            envelope("api/admin/comments?page=$page&limit=$limit$suffix")
+                .optJSONArray("data").objects().map { it.toCommentSummary() }
+        }
 
     suspend fun recentComments(): List<CommentSummary> = withContext(Dispatchers.IO) {
         envelope("api/admin/comments?page=1&limit=40").optJSONArray("data").objects().map { it.toCommentSummary() }
     }
+
+    suspend fun updateCommentStatus(id: Long, status: String): String = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("status", status)
+        envelope("api/admin/comments/$id", "PUT", body)
+            .getJSONObject("data")
+            .optString("status", status)
+    }
+
+    suspend fun deleteComment(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/comments/$id", "DELETE")
+        Unit
+    }
+
+    suspend fun media(page: Int = 1, limit: Int = 60, query: String = ""): MediaPage =
+        withContext(Dispatchers.IO) {
+            val suffix = if (query.isBlank()) "" else "&q=${encodeQuery(query)}"
+            val json = envelope("api/admin/media?page=$page&limit=$limit$suffix")
+            val meta = json.optJSONObject("meta")?.optJSONObject("pagination")
+            MediaPage(
+                items = json.optJSONArray("data").objects().map { it.toMediaItem() },
+                page = meta?.optInt("page") ?: page,
+                totalPages = meta?.optInt("total_pages") ?: page,
+            )
+        }
+
+    suspend fun uploadMedia(bytes: ByteArray, filename: String, mime: String): MediaItem =
+        withContext(Dispatchers.IO) {
+            val boundary = "MoteBoundary${System.currentTimeMillis()}"
+            val safeName = filename.ifBlank { "image.jpg" }
+            val output = ByteArrayOutputStream()
+            output.write(
+                "--$boundary\r\n".toByteArray()
+            )
+            output.write(
+                "Content-Disposition: form-data; name=\"file\"; filename=\"$safeName\"\r\n".toByteArray()
+            )
+            output.write("Content-Type: ${mime.ifBlank { "application/octet-stream" }}\r\n\r\n".toByteArray())
+            output.write(bytes)
+            output.write("\r\n--$boundary--\r\n".toByteArray())
+            val json = request(
+                path = "api/admin/media",
+                method = "POST",
+                body = output.toByteArray(),
+                contentType = "multipart/form-data; boundary=$boundary",
+            )
+            json.getJSONObject("data").toMediaItem()
+        }
+
+    suspend fun deleteMedia(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/media/$id", "DELETE")
+        Unit
+    }
+
+    suspend fun pages(): List<PageSummary> = withContext(Dispatchers.IO) {
+        envelope("api/admin/pages").optJSONArray("data").objects().map {
+            PageSummary(
+                id = it.optLong("id"),
+                slug = it.optString("slug"),
+                title = it.optString("title", "未命名"),
+                status = it.optString("status", "draft"),
+                createdAt = it.optLong("created_at"),
+                updatedAt = it.optLong("updated_at"),
+            )
+        }
+    }
+
+    suspend fun page(id: Long): PageDetail = withContext(Dispatchers.IO) {
+        envelope("api/admin/pages/$id").getJSONObject("data").toPageDetail()
+    }
+
+    suspend fun createPage(input: PageInput): PageDetail = withContext(Dispatchers.IO) {
+        envelope("api/admin/pages", "POST", input.toJson()).getJSONObject("data").toPageDetail()
+    }
+
+    suspend fun updatePage(id: Long, input: PageInput): PageDetail = withContext(Dispatchers.IO) {
+        envelope("api/admin/pages/$id", "PUT", input.toJson()).getJSONObject("data").toPageDetail()
+    }
+
+    suspend fun deletePage(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/pages/$id", "DELETE")
+        Unit
+    }
+
+    suspend fun nav(): List<NavGroup> = withContext(Dispatchers.IO) {
+        envelope("api/admin/nav").getJSONObject("data").optJSONArray("groups").objects().map { group ->
+            NavGroup(
+                id = group.optLong("id"),
+                name = group.optString("name", "未命名"),
+                slug = group.optString("slug"),
+                description = group.optString("description"),
+                sort = group.optInt("sort"),
+                collapsed = group.optBoolean("collapsed"),
+                items = group.optJSONArray("items").objects().map {
+                    NavItem(
+                        id = it.optLong("id"),
+                        groupId = it.optLong("group_id", group.optLong("id")),
+                        name = it.optString("name", "未命名"),
+                        url = it.optString("url"),
+                        icon = it.optString("icon"),
+                        description = it.optString("description"),
+                        sort = it.optInt("sort"),
+                    )
+                },
+            )
+        }
+    }
+
+    suspend fun createNavGroup(input: NavGroupInput): NavGroup = withContext(Dispatchers.IO) {
+        envelope("api/admin/nav/groups", "POST", input.toJson()).getJSONObject("data").toNavGroup()
+    }
+
+    suspend fun updateNavGroup(id: Long, input: NavGroupInput): NavGroup = withContext(Dispatchers.IO) {
+        envelope("api/admin/nav/groups/$id", "PUT", input.toJson()).getJSONObject("data").toNavGroup()
+    }
+
+    suspend fun deleteNavGroup(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/nav/groups/$id", "DELETE")
+        Unit
+    }
+
+    suspend fun createNavItem(input: NavItemInput): NavItem = withContext(Dispatchers.IO) {
+        envelope("api/admin/nav/items", "POST", input.toJson()).getJSONObject("data").toNavItem(input.groupId)
+    }
+
+    suspend fun updateNavItem(id: Long, input: NavItemInput): NavItem = withContext(Dispatchers.IO) {
+        envelope("api/admin/nav/items/$id", "PUT", input.toJson()).getJSONObject("data").toNavItem(input.groupId)
+    }
+
+    suspend fun deleteNavItem(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/nav/items/$id", "DELETE")
+        Unit
+    }
+
+    suspend fun reorderNav(groupIds: List<Long>, itemIds: List<Long>) = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("group_ids", JSONArray(groupIds))
+            put("item_ids", JSONArray(itemIds))
+        }
+        envelope("api/admin/nav/reorder", "POST", body)
+        Unit
+    }
+
+    fun resolveUrl(path: String?): String? {
+        if (path.isNullOrBlank()) return null
+        if (path.startsWith("http://") || path.startsWith("https://")) return path
+        return baseUrl.trimEnd('/') + "/" + path.trimStart('/')
+    }
+
+    private fun JSONObject.toPostSummary(): PostSummary = PostSummary(
+        id = optLong("id"),
+        title = optString("title", "未命名"),
+        status = optString("status", "draft"),
+        updatedAt = optLong("updated_at"),
+        category = categoryOrNull(),
+        views = optLong("views"),
+    )
+
+    private fun JSONObject.categoryOrNull(): String? {
+        val raw = opt("category")
+        return when (raw) {
+            is JSONObject -> raw.optString("name").ifBlank { null }
+            is String -> raw.ifBlank { null }
+            else -> null
+        }
+    }
+
+    private fun JSONObject.toPostDetail(): PostDetail {
+        val categoryObject = optJSONObject("category")
+        val categoryIdRaw = optLong("category_id").takeIf { it > 0 }
+            ?: categoryObject?.optLong("id")?.takeIf { it > 0 }
+        return PostDetail(
+            id = optLong("id"),
+            slug = optString("slug"),
+            title = optString("title", "未命名"),
+            excerpt = optString("excerpt"),
+            content = optString("content").ifBlank { null },
+            contentHtml = optString("content_html").ifBlank { null },
+            cover = optString("cover"),
+            categoryId = categoryIdRaw,
+            category = categoryObject?.optString("name")?.ifBlank { null }
+                ?: optString("category").ifBlank { null },
+            tags = optJSONArray("tags").objects().map {
+                Tag(it.optLong("id"), it.optString("name"), it.optString("slug"))
+            },
+            status = optString("status", "draft"),
+            pinned = optBoolean("pinned"),
+            allowComments = optBoolean("allow_comments", true),
+            hidden = optBoolean("hidden"),
+            encrypted = optBoolean("encrypted"),
+            encHint = optString("enc_hint").ifBlank { null },
+            locked = optBoolean("locked"),
+            views = optLong("views"),
+            publishedAt = optLong("published_at"),
+            createdAt = optLong("created_at"),
+            updatedAt = optLong("updated_at"),
+        )
+    }
+
+    private fun JSONObject.toMomentSummary(): MomentSummary = MomentSummary(
+        id = optLong("id"),
+        content = optString("content"),
+        createdAt = optLong("created_at"),
+        likeCount = optLong("like_count"),
+        commentCount = optLong("comment_count"),
+        pendingCommentCount = optLong("pending_comment_count"),
+        status = optString("status", "published"),
+        images = optJSONArray("images").strings(),
+    )
+
+    private fun JSONObject.toMoment(): Moment = Moment(
+        id = optLong("id"),
+        content = optString("content"),
+        images = optJSONArray("images").strings(),
+        status = optString("status", "published"),
+        createdAt = optLong("created_at"),
+        updatedAt = optLong("updated_at"),
+        likeCount = optLong("like_count"),
+        commentCount = optLong("comment_count"),
+        pendingCommentCount = optLong("pending_comment_count"),
+    )
 
     private fun JSONObject.toCommentSummary(): CommentSummary = CommentSummary(
         id = optLong("id"),
@@ -293,30 +832,85 @@ class MoteApi(
         createdAt = optLong("created_at"),
     )
 
+    private fun JSONObject.toMediaItem(): MediaItem = MediaItem(
+        id = optLong("id"),
+        path = optString("path"),
+        filename = optString("filename"),
+        mime = optString("mime"),
+        size = optLong("size"),
+        width = optInt("width").takeIf { it > 0 },
+        height = optInt("height").takeIf { it > 0 },
+        thumbnail = optString("thumbnail").ifBlank { null },
+        createdAt = optLong("created_at"),
+    )
+
+    private fun JSONObject.toPageDetail(): PageDetail = PageDetail(
+        id = optLong("id"),
+        slug = optString("slug"),
+        title = optString("title", "未命名"),
+        content = optString("content"),
+        status = optString("status", "draft"),
+        createdAt = optLong("created_at"),
+        updatedAt = optLong("updated_at"),
+    )
+
+    private fun JSONObject.toNavGroup(): NavGroup = NavGroup(
+        id = optLong("id"),
+        name = optString("name", "未命名"),
+        slug = optString("slug"),
+        description = optString("description"),
+        sort = optInt("sort"),
+        collapsed = optBoolean("collapsed"),
+        items = optJSONArray("items").objects().map { it.toNavItem(optLong("id")) },
+    )
+
+    private fun JSONObject.toNavItem(groupId: Long): NavItem = NavItem(
+        id = optLong("id"),
+        groupId = optLong("group_id", groupId),
+        name = optString("name", "未命名"),
+        url = optString("url"),
+        icon = optString("icon"),
+        description = optString("description"),
+        sort = optInt("sort"),
+    )
+
     private fun dataObject(path: String): JSONObject = envelope(path).getJSONObject("data")
 
-    private fun envelope(path: String, method: String = "GET", payload: JSONObject? = null): JSONObject {
+    private fun envelope(path: String, method: String = "GET", payload: JSONObject? = null): JSONObject =
+        request(
+            path = path,
+            method = method,
+            body = payload?.toString()?.toByteArray(Charsets.UTF_8),
+            contentType = if (payload != null) "application/json; charset=utf-8" else null,
+        )
+
+    private fun request(
+        path: String,
+        method: String,
+        body: ByteArray? = null,
+        contentType: String? = null,
+    ): JSONObject {
         val connection = (URL(buildUrl(path)).openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            connectTimeout = 8_000
-            readTimeout = 12_000
+            connectTimeout = 12_000
+            readTimeout = if (method == "GET") 20_000 else 120_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-API-Key", apiKey)
-            setRequestProperty("User-Agent", "Mote-Android/0.3.2")
-            if (payload != null) {
+            setRequestProperty("User-Agent", "Mote-Android/0.3.3")
+            if (body != null) {
                 doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                if (contentType != null) setRequestProperty("Content-Type", contentType)
+                outputStream.use { it.write(body) }
             }
         }
 
         try {
             val status = connection.responseCode
-            val body = (if (status in 200..299) connection.inputStream else connection.errorStream)
+            val responseBody = (if (status in 200..299) connection.inputStream else connection.errorStream)
                 ?.bufferedReader()
                 ?.use { it.readText() }
                 .orEmpty()
-            val json = runCatching { JSONObject(body) }.getOrElse {
+            val json = runCatching { JSONObject(responseBody) }.getOrElse {
                 throw MoteApiException("服务器返回了无法识别的内容（HTTP $status）。")
             }
             if (status == 401) {
@@ -344,6 +938,11 @@ private fun JSONArray?.objects(): List<JSONObject> {
     return (0 until length()).mapNotNull { optJSONObject(it) }
 }
 
+private fun JSONArray?.strings(): List<String> {
+    if (this == null) return emptyList()
+    return (0 until length()).mapNotNull { optString(it).takeIf { value -> value.isNotBlank() } }
+}
+
 fun normalizedBaseUrl(raw: String): String? {
     val trimmed = raw.trim().removeSuffix("/")
     if (trimmed.isEmpty()) return null
@@ -367,4 +966,16 @@ fun formatDate(seconds: Long): String {
 fun formatShortDate(seconds: Long): String {
     if (seconds <= 0) return "—"
     return SimpleDateFormat("M月d日", Locale.getDefault()).format(Date(seconds * 1000))
+}
+
+fun formatRelativeDate(seconds: Long): String {
+    if (seconds <= 0) return "—"
+    val diff = System.currentTimeMillis() / 1000 - seconds
+    return when {
+        diff < 60 -> "刚刚"
+        diff < 3600 -> "${diff / 60} 分钟前"
+        diff < 86_400 -> "${diff / 3600} 小时前"
+        diff < 604_800 -> "${diff / 86_400} 天前"
+        else -> formatShortDate(seconds)
+    }
 }

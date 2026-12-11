@@ -1,43 +1,119 @@
 package com.usxs.mote.android
 
-import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.window.layout.DisplayFeature
-import androidx.window.layout.WindowInfoTracker
-import androidx.window.layout.WindowLayoutInfo
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.usxs.mote.android.ui.MoteApp
+import com.usxs.mote.android.ui.theme.LocalMotePalette
+import com.usxs.mote.android.ui.theme.MoteAppearance
 import com.usxs.mote.android.ui.theme.MoteTheme
+import com.usxs.mote.android.ui.theme.ThemeMode
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private var deepLink by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        deepLink = intent?.dataString
+        MoteAppearance.init(this)
         enableEdgeToEdge()
-        setContent {
-            val layoutInfo by WindowInfoTracker.getOrCreate(this)
-                .windowLayoutInfo(this)
-                .collectAsState(initial = WindowLayoutInfo(emptyList<DisplayFeature>()))
-            MoteTheme {
-                MoteApp(
-                    windowLayoutInfo = layoutInfo,
-                    deepLink = deepLink,
-                    onDeepLinkConsumed = { deepLink = null },
-                )
+
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Color.TRANSPARENT)
+
+        val compose = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val mode by MoteAppearance.mode.collectAsStateWithLifecycle()
+                MoteTheme(mode) {
+                    val palette = LocalMotePalette.current
+                    LaunchedEffect(palette.dark) {
+                        applyBarAppearance(palette.dark)
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(palette.background)
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                    ) {
+                        MoteApp()
+                    }
+                }
+            }
+        }
+        root.addView(
+            compose,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+
+        val chrome = NativeTabChrome(this)
+        chrome.attachBackdrop(compose)
+        root.addView(
+            chrome,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            ),
+        )
+
+        setContentView(root)
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                MoteAppearance.mode.collect {
+                    val dark = it.resolveDark(this@MainActivity)
+                    applyBarAppearance(dark)
+                    chrome.applyPalette(dark)
+                }
             }
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        deepLink = intent.dataString
+    private fun applyBarAppearance(dark: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
     }
+}
+
+private fun ThemeMode.resolveDark(activity: ComponentActivity): Boolean = when (this) {
+    ThemeMode.System -> (activity.resources.configuration.uiMode and
+        android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
+    ThemeMode.Light -> false
+    ThemeMode.Dark -> true
 }
