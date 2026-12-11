@@ -21,7 +21,8 @@ android {
             // Public beta is sideload-only. Sign with the local debug key so
             // the APK is installable without shipping a production keystore.
             signingConfig = signingConfigs.getByName("debug")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
