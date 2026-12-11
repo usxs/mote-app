@@ -6,7 +6,7 @@
 
 Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API，零第三方网络依赖。
 
-**当前版本：0.3.1 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**当前版本：0.3.2 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
@@ -48,10 +48,10 @@ Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定�
 
 从 [Releases](https://github.com/usxs/mote-app/releases/latest) 下载：
 
-- `Mote-0.3.1-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
-- `Mote-Android-0.3.1.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
-- `Mote-0.3.1-source.zip`：双端源码快照。
-- `SHA256SUMS-0.3.1.txt`：校验和。
+- `Mote-0.3.2-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
+- `Mote-Android-0.3.2.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
+- `Mote-0.3.2-source.zip`：双端源码快照。
+- `SHA256SUMS-0.3.2.txt`：校验和。
 
 #### iOS / iPadOS
 
@@ -147,6 +147,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.3.2`：修复瞬间列表图片溢出卡片的问题：单图保持 240pt 上限，宽图 / 竖图 / 多图网格均按内容区裁切，不再侵入卡片内边距或越过卡片边界。
 - `0.3.1`：修复瞬间列表在待审数为 0 时因缺少 `pending_comment_count` 导致的“无法解析数据”；启动页改为本地化“Mote / 正在连接站点…”，支持系统浅色 / 深色；启动最多等待 20 秒，超时或断网进入主界面并显示“未连接”横幅；身份校验连续失败 3 次回到扫码页并弹窗提示。
 - `0.3.0`：瞬间支持点赞与评论；双端显示点赞 / 评论 / 待审数量，支持查看评论与站长回复；站长回复显示认证徽章；评论列表标注目标文章或瞬间。
 - `0.2.2`：Android 端按 iOS 端完整移植绑定流程、五项底栏、仪表盘、内容 / 瞬间 / 评论页面与视觉语言；新增 CameraX + ZXing 扫码与深链绑定。
@@ -168,7 +169,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API and ship zero third-party networking dependencies.
 
-**Version 0.3.1 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**Version 0.3.2 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
@@ -197,10 +198,10 @@ The Android client mirrors the iOS information architecture and visual system: Q
 
 From [Releases](https://github.com/usxs/mote-app/releases/latest):
 
-- `Mote-0.3.1-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
-- `Mote-Android-0.3.1.apk` — debug-signed Android beta for sideloading.
-- `Mote-0.3.1-source.zip` — source snapshot for both clients.
-- `SHA256SUMS-0.3.1.txt` — checksums.
+- `Mote-0.3.2-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
+- `Mote-Android-0.3.2.apk` — debug-signed Android beta for sideloading.
+- `Mote-0.3.2-source.zip` — source snapshot for both clients.
+- `SHA256SUMS-0.3.2.txt` — checksums.
 
 ### Build
 
@@ -227,6 +228,7 @@ Android requires JDK 17 and Android SDK 35.
 
 ### Changelog
 
+- `0.3.2` — Fixed Moment images overflowing their card: single images stay capped at 240pt, while wide, tall, and multi-image grids are clipped to the content column and never cross the card padding or bounds.
 - `0.3.1` — Fixed the Moments list failing to decode when `pending_comment_count` is omitted (zero pending); localized launch screen (“Mote / Connecting…”), dynamic light/dark launch colors, 20-second timeout with an offline shell and retry banner, and three failed identity checks returning to pairing with an alert.
 - `0.3.0` — Moments now support likes and comments; both clients show like/comment/pending counts, comment lists, and owner replies with a verified badge; comment rows label their target post or moment.
 - `0.2.2` — Ported the iOS pairing flow, five-tab shell, dashboard, content/moments/comments pages, and visual language to Android; added CameraX + ZXing QR scanning and deep-link pairing.

@@ -302,7 +302,7 @@ class MoteApi(
             readTimeout = 12_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-API-Key", apiKey)
-            setRequestProperty("User-Agent", "Mote-Android/0.3.1")
+            setRequestProperty("User-Agent", "Mote-Android/0.3.2")
             if (payload != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")

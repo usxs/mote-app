@@ -254,13 +254,16 @@ private struct MomentCard: View {
                     AuthorizedAsyncImage(path: path, contentMode: .fill) {
                         Theme.raisedFill
                     }
+                    .frame(maxWidth: .infinity)
                     .frame(height: moment.images.count == 1 ? 170 : 92)
+                    .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
         }
         .frame(maxWidth: moment.images.count == 1 ? 240 : .infinity, alignment: .leading)
+        .clipped()
     }
 
     private var columns: [GridItem] {
