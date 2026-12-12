@@ -497,6 +497,7 @@ fun MomentDetailScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long) {
     var reply by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
+    var viewerPath by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(momentId) {
         if (moment == null) vm.loadMoments()
@@ -576,7 +577,10 @@ fun MomentDetailScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long) {
                                         MoteImage(
                                             session = session,
                                             path = path,
-                                            modifier = Modifier.weight(1f).aspectRatio(1f),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                                .clickable { viewerPath = path },
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,
                                         )
@@ -641,6 +645,9 @@ fun MomentDetailScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long) {
                 }
             }
         }
+    }
+    viewerPath?.let { path ->
+        MomentImageViewer(session = session, path = path, onDismiss = { viewerPath = null })
     }
 }
 

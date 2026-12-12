@@ -1447,6 +1447,7 @@ private fun MomentsScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteView
     val palette = LocalMotePalette.current
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("全部") }
+    var viewerPath by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { vm.loadMoments() }
 
     val filtered = state.moments.filter {
@@ -1509,15 +1510,22 @@ private fun MomentsScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteView
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(filtered, key = { it.id }) { moment ->
-                    MomentRow(moment, vm)
+                    MomentRow(moment, vm) { viewerPath = it }
                 }
             }
         }
     }
+    viewerPath?.let { path ->
+        MomentImageViewer(session = state.session, path = path, onDismiss = { viewerPath = null })
+    }
 }
 
 @Composable
-private fun MomentRow(moment: MomentSummary, vm: MoteViewModel) {
+private fun MomentRow(
+    moment: MomentSummary,
+    vm: MoteViewModel,
+    onPreview: (String) -> Unit,
+) {
     val palette = LocalMotePalette.current
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -1563,7 +1571,9 @@ private fun MomentRow(moment: MomentSummary, vm: MoteViewModel) {
                     MoteImage(
                         session = vm.state.value.session,
                         path = path,
-                        modifier = Modifier.size(74.dp),
+                        modifier = Modifier
+                            .size(74.dp)
+                            .clickable { onPreview(path) },
                         contentDescription = null,
                     )
                 }
