@@ -36,16 +36,22 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Person
@@ -55,7 +61,12 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -78,7 +89,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +100,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.usxs.mote.android.BindState
+import com.usxs.mote.android.LaunchPhase
+import com.usxs.mote.android.MoteUiState
 import com.usxs.mote.android.MoteViewModel
 import com.usxs.mote.android.QrScannerScreen
 import com.usxs.mote.android.data.CommentSummary
@@ -103,17 +118,30 @@ import com.usxs.mote.android.R
 import androidx.compose.foundation.layout.navigationBarsPadding
 
 @Composable
-fun MoteApp() {
+fun MoteApp(deepLink: String? = null, onDeepLinkConsumed: () -> Unit = {}) {
     val vm: MoteViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val bindState by vm.bindState.collectAsStateWithLifecycle()
     val tab by MoteChrome.selectedTab.collectAsStateWithLifecycle()
     val detail by MoteChrome.detail.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    var rebind by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { vm.start() }
-    LaunchedEffect(state.session, detail) {
-        MoteChrome.setTabBarVisible(state.session != null && detail == null)
+    LaunchedEffect(deepLink) {
+        if (deepLink.isNullOrBlank()) return@LaunchedEffect
+        rebind = false
+        MoteChrome.closeDetail()
+        vm.bind(deepLink)
+        onDeepLinkConsumed()
+    }
+    LaunchedEffect(state.session, state.launchPhase, detail, rebind) {
+        MoteChrome.setTabBarVisible(
+            state.session != null &&
+                state.launchPhase == LaunchPhase.Ready &&
+                detail == null &&
+                !rebind,
+        )
     }
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -122,6 +150,7 @@ fun MoteApp() {
         }
     }
     BackHandler(enabled = detail != null) { MoteChrome.closeDetail() }
+    BackHandler(enabled = rebind) { rebind = false }
 
     val palette = com.usxs.mote.android.ui.theme.LocalMotePalette.current
 
@@ -130,45 +159,63 @@ fun MoteApp() {
             .fillMaxSize()
             .background(palette.background),
     ) {
-        if (state.session == null) {
-            PairingScreen(vm = vm, bindState = bindState)
-        } else {
-            AnimatedContent(
-                targetState = tab,
-                transitionSpec = {
-                    fadeIn(tween(180)) togetherWith fadeOut(tween(110))
-                },
-                label = "tabs",
-            ) { index ->
-                Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
-                        when (index) {
-                            0 -> DashboardScreen(state = state, vm = vm)
-                            1 -> ContentScreen(state = state, vm = vm)
-                            2 -> MomentsScreen(state = state, vm = vm)
-                            3 -> CommentsScreen(state = state, vm = vm)
-                            else -> MoreScreen(state = state, vm = vm)
+        when {
+            state.launchPhase == LaunchPhase.Loading -> LaunchLoadingScreen()
+            state.launchPhase == LaunchPhase.Failed -> LaunchErrorScreen(
+                message = state.launchError ?: state.error ?: "无法连接站点。",
+                onRetry = { vm.reload() },
+            )
+            state.session == null -> PairingScreen(
+                vm = vm,
+                bindState = bindState,
+                state = state,
+            )
+            rebind -> PairingScreen(
+                vm = vm,
+                bindState = bindState,
+                state = state,
+                isRebind = true,
+                onClose = { rebind = false },
+                onBound = { rebind = false },
+            )
+            else -> {
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(110))
+                    },
+                    label = "tabs",
+                ) { index ->
+                    Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+                            when (index) {
+                                0 -> DashboardScreen(state = state, vm = vm, onRebind = { rebind = true })
+                                1 -> ContentScreen(state = state, vm = vm)
+                                2 -> MomentsScreen(state = state, vm = vm)
+                                3 -> CommentsScreen(state = state, vm = vm)
+                                else -> MoreScreen(state = state, vm = vm)
+                            }
                         }
                     }
                 }
-            }
 
-            AnimatedContent(
-                targetState = detail,
-                modifier = Modifier.fillMaxSize(),
-                transitionSpec = {
-                    (slideInHorizontally(tween(220)) { it / 4 } + fadeIn(tween(180))) togetherWith
-                        (slideOutHorizontally(tween(160)) { it / 5 } + fadeOut(tween(120)))
-                },
-                label = "detail",
-            ) { key ->
-                if (key != null) {
-                    DetailHost(key, vm, state)
-                } else {
-                    Spacer(Modifier.size(0.dp))
+                AnimatedContent(
+                    targetState = detail,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        (slideInHorizontally(tween(220)) { it / 4 } + fadeIn(tween(180))) togetherWith
+                            (slideOutHorizontally(tween(160)) { it / 5 } + fadeOut(tween(120)))
+                    },
+                    label = "detail",
+                ) { key ->
+                    if (key != null) {
+                        DetailHost(key, vm, state)
+                    } else {
+                        Spacer(Modifier.size(0.dp))
+                    }
                 }
             }
         }
@@ -178,8 +225,104 @@ fun MoteApp() {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = if (state.session == null) 16.dp else 96.dp),
+                .padding(
+                    bottom = if (
+                        state.session == null ||
+                        state.launchPhase != LaunchPhase.Ready ||
+                        rebind
+                    ) 16.dp else 96.dp,
+                ),
         )
+    }
+}
+
+@Composable
+private fun LaunchLoadingScreen() {
+    val palette = LocalMotePalette.current
+    Box(
+        Modifier.fillMaxSize().background(palette.background),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            androidx.compose.foundation.Image(
+                painter = painterResource(R.drawable.mote_launcher),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(RoundedCornerShape(24.dp)),
+            )
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = palette.accent,
+            )
+            Text(
+                "Mote",
+                color = palette.text,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text("正在连接站点…", color = palette.secondary, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun LaunchErrorScreen(message: String, onRetry: () -> Unit) {
+    val palette = LocalMotePalette.current
+    Box(
+        Modifier.fillMaxSize().background(palette.background),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 360.dp).padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            androidx.compose.foundation.Image(
+                painter = painterResource(R.drawable.mote_launcher),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(68.dp)
+                    .clip(RoundedCornerShape(18.dp)),
+            )
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(palette.warning.copy(alpha = 0.1f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.Warning,
+                    contentDescription = null,
+                    tint = palette.warning,
+                    modifier = Modifier.size(23.dp),
+                )
+            }
+            Text("无法连接站点", color = palette.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                message,
+                color = palette.secondary,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Text(
+                "检查网络或站点状态后重试。",
+                color = palette.secondary,
+                fontSize = 11.5.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            MotePrimaryButton(
+                text = "重试",
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -227,12 +370,17 @@ private fun DetailHost(key: String, vm: MoteViewModel, state: com.usxs.mote.andr
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun PairingScreen(vm: MoteViewModel, bindState: BindState) {
+private fun PairingScreen(
+    vm: MoteViewModel,
+    bindState: BindState,
+    state: MoteUiState,
+    isRebind: Boolean = false,
+    onClose: () -> Unit = {},
+    onBound: () -> Unit = {},
+) {
     val palette = LocalMotePalette.current
     var scanner by remember { mutableStateOf(false) }
-    var url by remember { mutableStateOf("") }
-    var key by remember { mutableStateOf("") }
-    var showKey by remember { mutableStateOf(false) }
+    var manual by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { MoteChrome.setTabBarVisible(false) }
 
@@ -241,113 +389,330 @@ private fun PairingScreen(vm: MoteViewModel, bindState: BindState) {
             onClose = { scanner = false },
             onCode = {
                 scanner = false
-                vm.bind(it)
+                vm.bind(it, onBound)
             },
+        )
+        return
+    }
+
+    if (manual) {
+        ManualBindPage(
+            vm = vm,
+            bindState = bindState,
+            initialUrl = state.session?.baseUrl.orEmpty(),
+            isRebind = isRebind,
+            onBack = { manual = false },
+            onBound = onBound,
         )
         return
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "StarSpace",
-                    color = palette.secondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.4.sp,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.Image(
+                    painter = painterResource(R.drawable.mote_launcher),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(RoundedCornerShape(16.dp)),
                 )
+                Spacer(Modifier.width(14.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "Mote",
+                        color = palette.text,
+                        fontSize = 31.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text("自托管博客管理端", color = palette.secondary, fontSize = 13.sp)
+                }
+                if (isRebind) {
+                    Spacer(Modifier.weight(1f))
+                    MoteIconButton(onClick = onClose, contentDescription = "关闭") {
+                        Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "欢迎回来",
+                    if (isRebind) "重新绑定 Mote" else "扫码绑定 Mote",
                     color = palette.text,
-                    fontSize = 34.sp,
-                    fontFamily = MoteSerif,
-                    fontWeight = FontWeight.Normal,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "连接你的 Mote 站点，开始管理内容。",
+                    if (isRebind) {
+                        "扫描新的绑定二维码会替换当前站点与 Android Keystore 中的凭证。"
+                    } else {
+                        "使用后台“系统 → 移动端 App”生成的二维码，为这台设备颁发写入令牌。"
+                    },
                     color = palette.secondary,
                     fontSize = 13.sp,
+                    lineHeight = 20.sp,
                 )
             }
+        }
+
+        item {
+            BindWarningCard(isRebind = isRebind)
         }
 
         item {
             MoteCard(padding = PaddingValues(18.dp)) {
-                Text("连接站点", color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(12.dp))
-                MoteTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = "站点地址",
-                    placeholder = "https://example.com",
-                    keyboardType = KeyboardType.Uri,
-                )
-                Spacer(Modifier.height(10.dp))
-                MoteTextField(
-                    value = key,
-                    onValueChange = { key = it },
-                    label = "API Key",
-                    placeholder = "后台「连接客户端」中生成",
-                    password = !showKey,
-                    supporting = null,
-                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showKey = !showKey }) {
-                        Text(if (showKey) "隐藏 Key" else "显示 Key", color = palette.accent, fontSize = 12.sp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "扫描绑定二维码",
+                            color = palette.text,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text("二维码包含站点地址与个人令牌。", color = palette.secondary, fontSize = 12.sp)
                     }
-                }
-                val error = bindState.error
-                if (error != null) {
-                    Text(error, color = palette.warning, fontSize = 12.sp)
-                    Spacer(Modifier.height(8.dp))
-                }
-                MotePrimaryButton(
-                    text = if (bindState.busy) "正在连接…" else "连接",
-                    onClick = { vm.bindManually(url, key) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = url.isNotBlank() && key.isNotBlank(),
-                    busy = bindState.busy,
-                )
-            }
-        }
-
-        item {
-            MoteCard(
-                padding = PaddingValues(18.dp),
-                onClick = { scanner = true },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(13.dp))
                             .background(palette.accentSoft),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, tint = palette.accent)
+                        Icon(
+                            Icons.Outlined.QrCodeScanner,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(23.dp),
+                        )
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("扫描二维码连接", color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("在站点后台打开「连接客户端」", color = palette.secondary, fontSize = 12.sp)
-                    }
-                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = palette.secondary)
+                }
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = { scanner = true },
+                    enabled = !bindState.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accent,
+                        contentColor = palette.onAccent,
+                    ),
+                    contentPadding = PaddingValues(vertical = 13.dp),
+                ) {
+                    Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (bindState.busy) "正在验证…" else "打开相机扫码",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(Modifier.height(9.dp))
+                Button(
+                    onClick = { manual = true },
+                    enabled = !bindState.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.raised,
+                        contentColor = palette.text,
+                    ),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                ) {
+                    Icon(Icons.Outlined.Keyboard, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("手动输入站点与 Key", fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                }
+                val error = bindState.error ?: bindState.authError
+                if (error != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(error, color = palette.warning, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+                Spacer(Modifier.height(15.dp))
+                HorizontalDivider(color = palette.separator)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(
+                        Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = palette.secondary,
+                        modifier = Modifier.size(14.dp).padding(top = 1.dp),
+                    )
+                    Text(
+                        "也支持 mote://bind?url=…&key=… 格式。请勿截图、分享或保存绑定二维码。",
+                        color = palette.secondary,
+                        fontSize = 11.5.sp,
+                        lineHeight = 17.sp,
+                    )
                 }
             }
         }
+    }
+}
 
-        item {
+@Composable
+private fun BindWarningCard(isRebind: Boolean) {
+    val palette = LocalMotePalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.warning.copy(alpha = 0.09f))
+            .padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            Icons.Outlined.Warning,
+            contentDescription = null,
+            tint = palette.warning,
+            modifier = Modifier.size(18.dp).padding(top = 1.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("超级管理员凭证", color = palette.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "连接后可管理文章、瞬间、评论、媒体、页面与导航；Key 仅保存在本机 Android Keystore 加密存储中。",
+                if (isRebind) {
+                    "二维码等同于超级管理员凭证，重新绑定会为 App 颁发新的个人令牌。不要分享或保存绑定二维码，并妥善保管已绑定设备。"
+                } else {
+                    "二维码等同于超级管理员凭证，绑定过程会为 App 颁发具有超级管理员权限的个人令牌。不要分享或保存绑定二维码，并妥善保管已绑定设备。"
+                },
                 color = palette.secondary,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 lineHeight = 18.sp,
             )
+        }
+    }
+}
+
+@Composable
+private fun ManualBindPage(
+    vm: MoteViewModel,
+    bindState: BindState,
+    initialUrl: String,
+    isRebind: Boolean,
+    onBack: () -> Unit,
+    onBound: () -> Unit,
+) {
+    val palette = LocalMotePalette.current
+    var url by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var key by remember { mutableStateOf("") }
+    var showKey by remember { mutableStateOf(false) }
+
+    BackHandler(onBack = onBack)
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(title = "手动绑定", onBack = onBack)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(palette.accentSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Outlined.Link, contentDescription = null, tint = palette.accent)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("手动输入站点与 Key", color = palette.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text("粘贴后台生成的站点地址与个人令牌。", color = palette.secondary, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            item {
+                MoteCard(padding = PaddingValues(18.dp)) {
+                    MoteTextField(
+                        value = url,
+                        onValueChange = { url = it },
+                        label = "站点地址",
+                        placeholder = "https://example.com",
+                        keyboardType = KeyboardType.Uri,
+                        supporting = "填写站点根地址，不需要带 /api。",
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    MoteTextField(
+                        value = key,
+                        onValueChange = { key = it },
+                        label = "API Key",
+                        placeholder = "mote_…",
+                        password = !showKey,
+                        supporting = "在后台「系统 → 移动端 App」中生成。",
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { showKey = !showKey }) {
+                            Icon(
+                                if (showKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                if (showKey) "隐藏 Key" else "显示 Key",
+                                color = palette.accent,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                    if (isRebind) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Icon(
+                                Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = palette.warning,
+                                modifier = Modifier.size(14.dp).padding(top = 1.dp),
+                            )
+                            Text(
+                                "继续后会替换当前站点与 Android Keystore 中的凭证。",
+                                color = palette.warning,
+                                fontSize = 11.5.sp,
+                                lineHeight = 17.sp,
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    val error = bindState.error ?: bindState.authError
+                    if (error != null) {
+                        Text(error, color = palette.warning, fontSize = 12.sp, lineHeight = 18.sp)
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    MotePrimaryButton(
+                        text = if (bindState.busy) "正在验证…" else if (isRebind) "重新绑定" else "连接站点",
+                        onClick = { vm.bindManually(url, key, onBound) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = url.isNotBlank() && key.isNotBlank(),
+                        busy = bindState.busy,
+                    )
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        Icons.Outlined.Lock,
+                        contentDescription = null,
+                        tint = palette.secondary,
+                        modifier = Modifier.size(14.dp).padding(top = 1.dp),
+                    )
+                    Text(
+                        "Key 仅保存在本机 Android Keystore 加密存储中，不会上传到其他服务器。",
+                        color = palette.secondary,
+                        fontSize = 11.5.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+            }
         }
     }
 }
@@ -357,10 +722,14 @@ private fun PairingScreen(vm: MoteViewModel, bindState: BindState) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DashboardScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteViewModel) {
+private fun DashboardScreen(
+    state: MoteUiState,
+    vm: MoteViewModel,
+    onRebind: () -> Unit,
+) {
     val palette = LocalMotePalette.current
     var visible by remember { mutableStateOf(false) }
-    var scanner by remember { mutableStateOf(false) }
+    var confirmRebind by remember { mutableStateOf(false) }
     val rotation by animateFloatAsState(
         targetValue = if (state.dashboardLoading) 360f else 0f,
         animationSpec = tween(600),
@@ -368,26 +737,42 @@ private fun DashboardScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteVi
     )
 
     LaunchedEffect(Unit) { visible = true }
-    if (scanner) {
-        QrScannerScreen(
-            onClose = { scanner = false },
-            onCode = {
-                scanner = false
-                vm.bind(it)
+
+    if (confirmRebind) {
+        AlertDialog(
+            onDismissRequest = { confirmRebind = false },
+            title = { Text("重新绑定站点？") },
+            text = { Text("新的二维码会替换当前站点与 Android Keystore 中的写入令牌。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmRebind = false
+                        onRebind()
+                    },
+                ) {
+                    Text("重新扫码", color = palette.accent)
+                }
             },
+            dismissButton = {
+                TextButton(onClick = { confirmRebind = false }) {
+                    Text("取消", color = palette.secondary)
+                }
+            },
+            containerColor = palette.card,
+            titleContentColor = palette.text,
+            textContentColor = palette.secondary,
         )
-        return
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 140.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SiteMark(state.site, state.session)
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         state.site?.title ?: "Mote",
@@ -402,10 +787,10 @@ private fun DashboardScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteVi
                         fontSize = 11.sp,
                     )
                 }
-                MoteIconButton(onClick = { scanner = true }, contentDescription = "扫码") {
+                MoteIconButton(onClick = { confirmRebind = true }, contentDescription = "重新绑定") {
                     Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(12.dp))
                 MoteIconButton(onClick = { vm.refreshAll() }, contentDescription = "刷新") {
                     Icon(
                         Icons.Outlined.Refresh,
@@ -429,7 +814,7 @@ private fun DashboardScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteVi
                 visible = visible,
                 enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 12 },
             ) {
-                SiteHero(state, vm)
+                SiteHero(state)
             }
         }
 
@@ -439,9 +824,9 @@ private fun DashboardScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteVi
                 enter = fadeIn(tween(300, delayMillis = 60)) +
                     slideInVertically(tween(300, delayMillis = 60)) { it / 14 },
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     SectionLabel("当前站点的内容状态")
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         DashboardStatCard(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Outlined.Article,
@@ -460,7 +845,7 @@ private fun DashboardScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteVi
                             onClick = { MoteChrome.selectTab(2) },
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         DashboardStatCard(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Outlined.Flag,
@@ -482,29 +867,19 @@ private fun DashboardScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteVi
             }
         }
 
-        if (state.posts.isNotEmpty()) {
+        if (state.insights != null || state.recentComments.isNotEmpty() || state.posts.isNotEmpty() || state.moments.isNotEmpty()) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel("最近文章", Modifier.weight(1f))
-                    TextButton(onClick = { MoteChrome.selectTab(1) }) {
-                        Text("全部", color = palette.accent, fontSize = 12.sp)
-                    }
+                AnimatedVisibility(
+                    visible = visible,
+                    enter = fadeIn(tween(320, delayMillis = 110)) +
+                        slideInVertically(tween(320, delayMillis = 110)) { it / 16 },
+                ) {
+                    DashboardInsights(state)
                 }
-            }
-            items(state.posts.take(3), key = { "post-${it.id}" }) { post ->
-                DashboardPostRow(post)
             }
         }
 
-        item {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "下拉或点右上角刷新同步站点数据",
-                color = palette.secondary,
-                fontSize = 11.sp,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        item { Spacer(Modifier.height(2.dp)) }
     }
 }
 
@@ -537,27 +912,35 @@ private fun SiteMark(site: Site?, session: com.usxs.mote.android.data.Session? =
 }
 
 @Composable
-private fun SiteHero(state: com.usxs.mote.android.MoteUiState, vm: MoteViewModel) {
+private fun SiteHero(state: MoteUiState) {
     val palette = LocalMotePalette.current
-    val context = LocalContext.current
-    MoteCard(padding = PaddingValues(18.dp)) {
+    MoteCard(padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text("欢迎回来", color = palette.secondary, fontSize = 11.5.sp)
+                Text(
+                    "欢迎回来",
+                    color = palette.accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Text(
                     state.site?.title ?: "Mote",
                     color = palette.text,
-                    fontSize = 30.sp,
+                    fontSize = 27.sp,
                     fontFamily = MoteSerif,
-                    lineHeight = 34.sp,
+                    lineHeight = 31.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     state.site?.siteUrl ?: state.session?.baseUrl.orEmpty(),
                     color = palette.secondary,
-                    fontSize = 11.5.sp,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (state.connected) {
                     MotePill("已连接", palette.success)
                 }
@@ -566,35 +949,19 @@ private fun SiteHero(state: com.usxs.mote.android.MoteUiState, vm: MoteViewModel
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(11.dp))
         HorizontalDivider(color = palette.separator)
         HeroRow(Icons.Outlined.Refresh, "上次同步", state.lastSyncedAt?.let { formatDate(it) } ?: "刚刚")
         HeroRow(Icons.Outlined.Link, "权限", "写入")
-        HeroRow(Icons.Outlined.Language, "版本", state.version ?: "v0.3.3")
-        Spacer(Modifier.height(6.dp))
-        MoteSecondaryButton(
-            text = "打开站点",
-            onClick = {
-                val url = state.site?.siteUrl ?: state.session?.baseUrl ?: return@MoteSecondaryButton
-                runCatching {
-                    context.startActivity(
-                        android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(url),
-                        )
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        HeroRow(Icons.Outlined.Language, "版本", state.version?.let { if (it.startsWith("v")) it else "v$it" } ?: "—")
     }
 }
 
 @Composable
-private fun HeroRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+private fun HeroRow(icon: ImageVector, label: String, value: String) {
     val palette = LocalMotePalette.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(15.dp))
@@ -615,12 +982,12 @@ private fun DashboardStatCard(
     onClick: () -> Unit,
 ) {
     val palette = LocalMotePalette.current
-    MoteCard(modifier = modifier, padding = PaddingValues(14.dp), onClick = onClick) {
+    MoteCard(modifier = modifier, padding = PaddingValues(13.dp), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(9.dp))
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(palette.accentSoft),
                 contentAlignment = Alignment.Center,
             ) {
@@ -628,17 +995,295 @@ private fun DashboardStatCard(
                     icon,
                     contentDescription = null,
                     tint = palette.accent,
-                    modifier = Modifier.size(16.dp).rotate(iconRotation),
+                    modifier = Modifier.size(15.dp).rotate(iconRotation),
                 )
             }
             Spacer(Modifier.weight(1f))
-            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(15.dp))
+            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp))
         }
-        Spacer(Modifier.height(12.dp))
-        Text(value, color = palette.text, fontSize = 30.sp, fontFamily = MoteSerif, lineHeight = 32.sp)
-        Text(title, color = palette.text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Text(caption, color = palette.secondary, fontSize = 10.5.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(value, color = palette.text, fontSize = 27.sp, fontFamily = MoteSerif, lineHeight = 29.sp)
+        Text(title, color = palette.text, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+        Text(caption, color = palette.secondary, fontSize = 10.5.sp, maxLines = 1)
     }
+}
+
+@Composable
+private fun DashboardInsights(state: MoteUiState) {
+    val palette = LocalMotePalette.current
+    val insights = state.insights
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionLabel("数据洞察")
+        if (insights != null && insights.monthly.isNotEmpty()) {
+            MoteCard(padding = PaddingValues(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("发布趋势", color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("最近 12 个月", color = palette.secondary, fontSize = 11.5.sp)
+                    }
+                    Text(
+                        "${insights.monthly.sumOf { it.count }} 篇",
+                        color = palette.accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                val maxCount = maxOf(1L, insights.monthly.maxOf { it.count })
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(94.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    insights.monthly.forEachIndexed { index, month ->
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Bottom,
+                        ) {
+                            val barHeight = (9 + 58f * month.count / maxCount).toInt().coerceIn(9, 67)
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(barHeight.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(
+                                        if (index == insights.monthly.lastIndex) palette.accent
+                                        else palette.accent.copy(alpha = 0.32f)
+                                    ),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                month.month.substringAfterLast("-").trimStart('0').ifEmpty { month.month },
+                                color = palette.secondary,
+                                fontSize = 8.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (insights != null) {
+            MoteCard(padding = PaddingValues(16.dp)) {
+                Text("内容洞察", color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InsightMetric(
+                        label = "全站总字数",
+                        value = compactNumber(insights.words),
+                        modifier = Modifier.weight(1f),
+                    )
+                    InsightMetric(
+                        label = "累计浏览",
+                        value = compactNumber(insights.views),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (insights.topPosts.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider(color = palette.separator)
+                    Spacer(Modifier.height(12.dp))
+                    Text("热门文章", color = palette.secondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    insights.topPosts.take(3).forEachIndexed { index, post ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${index + 1}",
+                                color = palette.accent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.width(18.dp),
+                            )
+                            Text(
+                                post.title,
+                                color = palette.text,
+                                fontSize = 12.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "${compactNumber(post.views)} 阅读",
+                                color = palette.secondary,
+                                fontSize = 10.5.sp,
+                            )
+                        }
+                    }
+                }
+                if (insights.categories.isNotEmpty() || insights.tags.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(color = palette.separator)
+                    Spacer(Modifier.height(10.dp))
+                    if (insights.categories.isNotEmpty()) {
+                        Text(
+                            "分类 · " + insights.categories.take(4).joinToString(" · ") { it.name },
+                            color = palette.secondary,
+                            fontSize = 11.sp,
+                            maxLines = 2,
+                            lineHeight = 17.sp,
+                        )
+                        Spacer(Modifier.height(5.dp))
+                    }
+                    if (insights.tags.isNotEmpty()) {
+                        Text(
+                            "标签 · " + insights.tags.take(5).joinToString(" · ") { it.name },
+                            color = palette.secondary,
+                            fontSize = 11.sp,
+                            maxLines = 2,
+                            lineHeight = 17.sp,
+                        )
+                    }
+                }
+            }
+        }
+        DashboardRecentActivityCard(state)
+    }
+}
+
+@Composable
+private fun InsightMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    val palette = LocalMotePalette.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(13.dp))
+            .background(palette.field)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(value, color = palette.text, fontSize = 22.sp, fontFamily = MoteSerif, lineHeight = 24.sp)
+        Text(label, color = palette.secondary, fontSize = 10.5.sp)
+    }
+}
+
+private data class DashboardActivity(
+    val id: String,
+    val date: Long,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val tint: Color,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun DashboardRecentActivityCard(state: MoteUiState) {
+    val palette = LocalMotePalette.current
+    val activities = buildList {
+        state.posts.take(3).forEach { post ->
+            add(
+                DashboardActivity(
+                    id = "post-${post.id}",
+                    date = post.updatedAt,
+                    title = post.title,
+                    subtitle = if (post.status == "published") "已发布文章" else "草稿",
+                    icon = Icons.Outlined.Article,
+                    tint = palette.accent,
+                    onClick = { MoteChrome.openDetail("post:${post.id}") },
+                )
+            )
+        }
+        state.moments.take(3).forEach { moment ->
+            add(
+                DashboardActivity(
+                    id = "moment-${moment.id}",
+                    date = moment.createdAt,
+                    title = moment.content.replace("\n", " ").trim().ifEmpty { "瞬间" },
+                    subtitle = "瞬间",
+                    icon = Icons.Outlined.Bolt,
+                    tint = palette.accent,
+                    onClick = { MoteChrome.selectTab(2) },
+                )
+            )
+        }
+        state.recentComments.take(3).forEach { comment ->
+            val target = comment.postTitle ?: comment.momentPreview ?: "评论"
+            add(
+                DashboardActivity(
+                    id = "comment-${comment.id}",
+                    date = comment.createdAt,
+                    title = target,
+                    subtitle = "${comment.name}：${comment.content}",
+                    icon = Icons.Outlined.ChatBubbleOutline,
+                    tint = palette.warning,
+                    onClick = { MoteChrome.selectTab(3) },
+                )
+            )
+        }
+    }.sortedByDescending { it.date }.take(5)
+
+    if (activities.isEmpty()) return
+
+    MoteCard(padding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "最近动态",
+                color = palette.text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Text("${activities.size} 条", color = palette.secondary, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        activities.forEachIndexed { index, item ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = item.onClick)
+                    .padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(item.tint.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        item.icon,
+                        contentDescription = null,
+                        tint = item.tint,
+                        modifier = Modifier.size(15.dp).rotate(if (item.icon == Icons.Outlined.Bolt) 90f else 0f),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        item.title,
+                        color = palette.text,
+                        fontSize = 12.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        item.subtitle,
+                        color = palette.secondary,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(formatRelativeDate(item.date), color = palette.secondary, fontSize = 10.sp)
+            }
+            if (index != activities.lastIndex) {
+                HorizontalDivider(color = palette.separator.copy(alpha = 0.6f), modifier = Modifier.padding(start = 40.dp))
+            }
+        }
+    }
+}
+
+private fun compactNumber(value: Long): String = when {
+    value >= 10_000 -> "${value / 10_000}.${(value % 10_000) / 1_000}万"
+    value >= 1_000 -> "${value / 1_000}.${(value % 1_000) / 100}k"
+    else -> value.toString()
 }
 
 @Composable

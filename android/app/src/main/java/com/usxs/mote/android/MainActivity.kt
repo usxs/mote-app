@@ -1,5 +1,6 @@
 package com.usxs.mote.android
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -36,12 +37,16 @@ import com.usxs.mote.android.ui.theme.LocalMotePalette
 import com.usxs.mote.android.ui.theme.MoteAppearance
 import com.usxs.mote.android.ui.theme.MoteTheme
 import com.usxs.mote.android.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
+    private val deepLinks = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        deepLinks.value = intent?.data?.toString()
         MoteAppearance.init(this)
         enableEdgeToEdge()
 
@@ -52,6 +57,7 @@ class MainActivity : ComponentActivity() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 val mode by MoteAppearance.mode.collectAsStateWithLifecycle()
+                val deepLink by deepLinks.collectAsStateWithLifecycle()
                 MoteTheme(mode) {
                     val palette = LocalMotePalette.current
                     LaunchedEffect(palette.dark) {
@@ -63,7 +69,10 @@ class MainActivity : ComponentActivity() {
                             .background(palette.background)
                             .windowInsetsPadding(WindowInsets.statusBars)
                     ) {
-                        MoteApp()
+                        MoteApp(
+                            deepLink = deepLink,
+                            onDeepLinkConsumed = { deepLinks.value = null },
+                        )
                     }
                 }
             }
@@ -98,6 +107,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLinks.value = intent.data?.toString()
     }
 
     private fun applyBarAppearance(dark: Boolean) {

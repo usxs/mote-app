@@ -183,7 +183,7 @@ fun MoteIconButton(
     IconButton(
         onClick = onClick,
         modifier = modifier
-            .size(38.dp)
+            .size(30.dp)
             .clip(CircleShape)
             .background(palette.raised),
     ) {

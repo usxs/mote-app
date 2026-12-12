@@ -6,7 +6,7 @@
 
 Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API。网络请求仍由各自内置的 URLSession / HttpURLConnection 完成；Android 额外使用 Coil 加载需要鉴权的远端图片。
 
-**当前版本：0.3.3 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**当前版本：0.3.4 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
@@ -50,10 +50,10 @@ Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定�
 
 从 [Releases](https://github.com/usxs/mote-app/releases/latest) 下载：
 
-- `Mote-0.3.3-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
-- `Mote-Android-0.3.3.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
-- `Mote-0.3.3-source.zip`：双端源码快照。
-- `SHA256SUMS-0.3.3.txt`：校验和。
+- `Mote-0.3.4-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
+- `Mote-Android-0.3.4.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
+- `Mote-0.3.4-source.zip`：双端源码快照。
+- `SHA256SUMS-0.3.4.txt`：校验和。
 
 #### iOS / iPadOS
 
@@ -149,6 +149,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.3.4`：Android 仪表盘补齐发布趋势、内容洞察与最近动态，移除底部的下拉 / 刷新提示；启动改为完整快照门禁，彻底消除进入时闪现有默认数据的问题；扫码绑定与重新绑定按 iOS 重新设计，拉开右上角扫码和刷新按钮的间距；补齐 `mote://bind` 深链；启动错误页与 iOS 对齐。iOS 同步版本号。
 - `0.3.3`：Android 新增深色模式、液态玻璃五项底栏与页面动效；补齐文章编辑、瞬间发布 / 编辑 / 草稿 / 多图、评论审核与回复、媒体上传、页面和导航管理，与 iOS 使用同一套业务逻辑；修正仪表盘把连接状态误写成“已发布”的问题；瞬间图标与 iOS 对齐为横向闪电。
 - `0.3.2`：修复瞬间列表图片溢出卡片的问题：单图保持 240pt 上限，宽图 / 竖图 / 多图网格均按内容区裁切，不再侵入卡片内边距或越过卡片边界。
 - `0.3.1`：修复瞬间列表在待审数为 0 时因缺少 `pending_comment_count` 导致的“无法解析数据”；启动页改为本地化“Mote / 正在连接站点…”，支持系统浅色 / 深色；启动最多等待 20 秒，超时或断网进入主界面并显示“未连接”横幅；身份校验连续失败 3 次回到扫码页并弹窗提示。
@@ -172,7 +173,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API. Networking stays on URLSession / HttpURLConnection; Android additionally uses Coil for authenticated remote images.
 
-**Version 0.3.3 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**Version 0.3.4 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
@@ -191,7 +192,7 @@ The Android client mirrors the iOS information architecture and visual system: Q
 
 ### Highlights
 
-- **Launch gate:** credentials, site metadata, and the complete dashboard snapshot must be ready before the main UI mounts; on a dead connection the app opens an offline shell with a banner. No default hostname or half-filled cards are rendered during loading.
+- **Launch gate:** credentials, site metadata, and the complete dashboard snapshot must be ready before the main UI mounts; on a dead connection the app opens a dedicated offline screen with retry. No default hostname or half-filled cards are rendered during loading.
 - **Timeout + offline:** launch waits up to 20 seconds; on timeout or network failure the shell opens with an “Offline” banner and retry. Three failed identity checks return to pairing with an alert.
 - **Pairing:** QR scan with `GET /api/auth/me` scope validation, Keychain on Apple platforms, Android Keystore AES-GCM on Android.
 - **Adaptive layout:** iPad four-column metrics and landscape; Android centers wide content at a 760dp max width.
@@ -203,10 +204,10 @@ The Android client mirrors the iOS information architecture and visual system: Q
 
 From [Releases](https://github.com/usxs/mote-app/releases/latest):
 
-- `Mote-0.3.3-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
-- `Mote-Android-0.3.3.apk` — debug-signed Android beta for sideloading.
-- `Mote-0.3.3-source.zip` — source snapshot for both clients.
-- `SHA256SUMS-0.3.3.txt` — checksums.
+- `Mote-0.3.4-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
+- `Mote-Android-0.3.4.apk` — debug-signed Android beta for sideloading.
+- `Mote-0.3.4-source.zip` — source snapshot for both clients.
+- `SHA256SUMS-0.3.4.txt` — checksums.
 
 ### Build
 
@@ -233,6 +234,7 @@ Android requires JDK 17 and Android SDK 36.
 
 ### Changelog
 
+- `0.3.4` — Android dashboard now includes publishing trends, insights, and recent activity; removed the pull-to-refresh hint; launch waits for a complete snapshot so placeholder data never flashes; pairing and re-pairing were rebuilt against the iOS flow with better spacing between the QR and refresh buttons; added `mote://bind` deep links; aligned the launch error screen with iOS. iOS version synced.
 - `0.3.3` — Android gained dark mode, a Liquid Glass five-tab bar, and page transitions; added full post editor, moment composer/editor/drafts/multi-image upload, comment moderation and replies, media upload, pages, and navigation management with the same business logic as iOS; fixed the dashboard showing a hard-coded “Published” state; aligned the Moments bolt icon with iOS.
 - `0.3.2` — Fixed Moment images overflowing their card: single images stay capped at 240pt, while wide, tall, and multi-image grids are clipped to the content column and never cross the card padding or bounds.
 - `0.3.1` — Fixed the Moments list failing to decode when `pending_comment_count` is omitted (zero pending); localized launch screen (“Mote / Connecting…”), dynamic light/dark launch colors, 20-second timeout with an offline shell and retry banner, and three failed identity checks returning to pairing with an alert.

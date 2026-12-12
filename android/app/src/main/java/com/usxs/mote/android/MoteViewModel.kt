@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.usxs.mote.android.data.BindPayload
 import com.usxs.mote.android.data.Category
 import com.usxs.mote.android.data.CommentSummary
+import com.usxs.mote.android.data.DashboardSnapshot
 import com.usxs.mote.android.data.Insights
 import com.usxs.mote.android.data.MediaItem
 import com.usxs.mote.android.data.Moment
@@ -28,6 +29,7 @@ import com.usxs.mote.android.data.SessionStore
 import com.usxs.mote.android.data.Site
 import com.usxs.mote.android.data.Stats
 import com.usxs.mote.android.data.Tag
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -62,6 +64,8 @@ data class MoteUiState(
     val navLoading: Boolean = false,
     val message: String? = null,
     val error: String? = null,
+    val launchPhase: LaunchPhase = LaunchPhase.Ready,
+    val launchError: String? = null,
 ) {
     val online: Boolean get() = connected && error == null
 }
@@ -72,9 +76,22 @@ data class BindState(
     val authError: String? = null,
 )
 
+enum class LaunchPhase { Loading, Ready, Failed }
+
 class MoteViewModel(application: Application) : AndroidViewModel(application) {
     private val store = SessionStore(application)
-    private val _state = MutableStateFlow(MoteUiState())
+    private val storedSession = store.load()
+    private val _state = MutableStateFlow(
+        if (storedSession == null) {
+            MoteUiState()
+        } else {
+            MoteUiState(
+                session = storedSession,
+                dashboardLoading = true,
+                launchPhase = LaunchPhase.Loading,
+            )
+        }
+    )
     val state: StateFlow<MoteUiState> = _state.asStateFlow()
 
     private val _bindState = MutableStateFlow(BindState())
@@ -89,61 +106,84 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
     fun start() {
         if (started) return
         started = true
-        val session = store.load()
-        if (session == null) {
-            _state.value = MoteUiState()
+        val session = storedSession ?: run {
+            _state.value = MoteUiState(launchPhase = LaunchPhase.Ready)
             return
         }
-        _state.value = MoteUiState(session = session, dashboardLoading = true)
-        viewModelScope.launch {
-            connect(session, initial = true)
+        _state.value = MoteUiState(
+            session = session,
+            dashboardLoading = true,
+            launchPhase = LaunchPhase.Loading,
+        )
+        bootJob = viewModelScope.launch { bootstrap(session) }
+    }
+
+    /**
+     * 启动、重新绑定都走这里：完整 dashboard 快照到手前不挂载主界面，
+     * 避免先渲染全 0 的兜底卡片再跳成站点数据。
+     */
+    private suspend fun bootstrap(session: Session) {
+        val api = MoteApi(session.baseUrl, session.apiKey)
+        try {
+            val snapshot = withTimeout(25_000) { api.loadDashboard() }
+            applySnapshot(session, snapshot)
+        } catch (error: MoteAuthException) {
+            handleAuthFailure(error.message ?: "身份校验失败，请重新绑定站点。")
+        } catch (_: TimeoutCancellationException) {
+            failLaunch("连接站点超时，请检查网络后重试。")
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            failLaunch(friendlyNetworkError(error))
         }
     }
 
-    private suspend fun connect(session: Session, initial: Boolean = false) {
-        val api = MoteApi(session.baseUrl, session.apiKey)
-        var authError: MoteAuthException? = null
-        for (attempt in 1..3) {
-            try {
-                val me = api.me()
-                if (!me.optBoolean("authenticated")) {
-                    throw MoteAuthException("认证失败，请重新绑定站点。")
-                }
-                if (me.optString("scope") != "write") {
-                    throw MoteAuthException("当前 Key 只有只读权限，请使用写入权限的 Key。")
-                }
-                authError = null
-                break
-            } catch (error: MoteAuthException) {
-                authError = error
-                if (attempt < 3) delay(650)
-            } catch (_: TimeoutCancellationException) {
-                setError("连接站点超时，请检查网络后重试。")
-                if (initial) _state.value = _state.value.copy(dashboardLoading = false)
-                return
-            } catch (error: Exception) {
-                setError(friendlyNetworkError(error))
-                if (initial) _state.value = _state.value.copy(dashboardLoading = false)
-                return
-            }
-        }
-        if (authError != null) {
-            handleAuthFailure(authError.message ?: "身份校验失败，请重新绑定站点。")
-            return
-        }
-        loadDashboard(showLoading = initial)
+    private fun failLaunch(message: String) {
+        _state.value = _state.value.copy(
+            launchPhase = LaunchPhase.Failed,
+            launchError = message,
+            dashboardLoading = false,
+            error = message,
+        )
+    }
+
+    private fun applySnapshot(session: Session, snapshot: DashboardSnapshot) {
+        _state.value = _state.value.copy(
+            session = session,
+            site = snapshot.site,
+            version = snapshot.version,
+            stats = snapshot.stats,
+            insights = snapshot.insights,
+            posts = snapshot.posts,
+            moments = snapshot.moments,
+            pendingComments = snapshot.comments.filter { it.status == "pending" },
+            recentComments = snapshot.comments,
+            connected = true,
+            privateOn = snapshot.site.isPrivate,
+            lastSyncedAt = System.currentTimeMillis() / 1000,
+            dashboardLoading = false,
+            error = null,
+            launchPhase = LaunchPhase.Ready,
+            launchError = null,
+        )
     }
 
     fun reload() {
         bootJob?.cancel()
         val session = _state.value.session ?: store.load()
         if (session == null) {
-            _state.value = MoteUiState()
+            _state.value = MoteUiState(launchPhase = LaunchPhase.Ready)
             return
         }
         bootJob = viewModelScope.launch {
-            _state.value = _state.value.copy(session = session, dashboardLoading = true, error = null)
-            connect(session, initial = true)
+            _state.value = _state.value.copy(
+                session = session,
+                dashboardLoading = true,
+                error = null,
+                launchPhase = LaunchPhase.Loading,
+                launchError = null,
+            )
+            bootstrap(session)
         }
     }
 
@@ -168,23 +208,7 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
             if (showLoading) _state.value = _state.value.copy(dashboardLoading = true, error = null)
             try {
                 val snapshot = withTimeout(25_000) { api.loadDashboard() }
-                val stats = snapshot.stats
-                _state.value = _state.value.copy(
-                    session = session,
-                    site = snapshot.site,
-                    version = snapshot.version,
-                    stats = stats,
-                    insights = snapshot.insights,
-                    posts = snapshot.posts,
-                    moments = snapshot.moments,
-                    pendingComments = snapshot.comments.filter { it.status == "pending" },
-                    recentComments = snapshot.comments,
-                    connected = true,
-                    privateOn = snapshot.site.isPrivate,
-                    lastSyncedAt = System.currentTimeMillis() / 1000,
-                    dashboardLoading = false,
-                    error = null,
-                )
+                applySnapshot(session, snapshot)
             } catch (error: MoteAuthException) {
                 handleAuthFailure(error.message ?: "身份校验失败，请重新绑定站点。")
             } catch (_: TimeoutCancellationException) {
@@ -592,7 +616,7 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun bind(rawPayload: String) {
+    fun bind(rawPayload: String, onBound: () -> Unit = {}) {
         if (_bindState.value.busy) return
         val payload = try {
             MoteQrPayload.parse(rawPayload)
@@ -600,10 +624,10 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
             _bindState.value = BindState(error = error.message ?: "二维码无法识别。")
             return
         }
-        bind(payload)
+        bind(payload, onBound)
     }
 
-    fun bindManually(rawUrl: String, rawKey: String) {
+    fun bindManually(rawUrl: String, rawKey: String, onBound: () -> Unit = {}) {
         if (_bindState.value.busy) return
         val payload = try {
             MoteQrPayload.make(rawUrl, rawKey)
@@ -611,10 +635,10 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
             _bindState.value = BindState(error = error.message ?: "绑定信息不正确。")
             return
         }
-        bind(payload)
+        bind(payload, onBound)
     }
 
-    private fun bind(payload: BindPayload) {
+    private fun bind(payload: BindPayload, onBound: () -> Unit = {}) {
         if (_bindState.value.busy) return
         _bindState.value = BindState(busy = true)
         viewModelScope.launch {
@@ -629,10 +653,17 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val site = api.siteInfo()
                 val session = Session(payload.baseUrl, payload.apiKey)
+                bootJob?.cancel()
                 store.save(session)
                 _bindState.value = BindState()
-                _state.value = MoteUiState(session = session, site = site, dashboardLoading = true)
-                loadDashboard(showLoading = true)
+                _state.value = MoteUiState(
+                    session = session,
+                    site = site,
+                    dashboardLoading = true,
+                    launchPhase = LaunchPhase.Loading,
+                )
+                onBound()
+                bootstrap(session)
             } catch (error: MoteAuthException) {
                 _bindState.value = BindState(
                     error = error.message ?: "认证失败，请重新绑定站点。",
