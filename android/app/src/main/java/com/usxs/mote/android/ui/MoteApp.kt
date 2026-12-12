@@ -435,7 +435,7 @@ private fun PairingScreen(
                 if (isRebind) {
                     Spacer(Modifier.weight(1f))
                     MoteIconButton(onClick = onClose, contentDescription = "关闭") {
-                        Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(15.dp))
                     }
                 }
             }
@@ -789,15 +789,15 @@ private fun DashboardScreen(
                     )
                 }
                 MoteIconButton(onClick = { confirmRebind = true }, contentDescription = "重新绑定") {
-                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(15.dp))
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(2.dp))
                 MoteIconButton(onClick = { vm.refreshAll() }, contentDescription = "刷新") {
                     Icon(
                         Icons.Outlined.Refresh,
                         contentDescription = null,
                         modifier = Modifier
-                            .size(18.dp)
+                            .size(15.dp)
                             .rotate(rotation),
                     )
                 }
@@ -1333,7 +1333,7 @@ private fun ContentScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteView
             subtitle = "${state.stats.posts} 篇已发布 · ${state.stats.drafts} 篇草稿",
             actions = {
                 MoteIconButton(onClick = { MoteChrome.openDetail("post-new") }, contentDescription = "新建文章") {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
             },
         )
@@ -1460,7 +1460,7 @@ private fun MomentsScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteView
             subtitle = "${state.stats.moments} 条记录",
             actions = {
                 MoteIconButton(onClick = { MoteChrome.openDetail("moment-new") }, contentDescription = "新建瞬间") {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
             },
         )
@@ -1634,7 +1634,7 @@ private fun CommentsScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteVie
             subtitle = "${state.stats.commentsPending} 条待审核",
             actions = {
                 MoteIconButton(onClick = { vm.loadComments() }, contentDescription = "刷新") {
-                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                 }
             },
         )

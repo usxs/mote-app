@@ -180,18 +180,29 @@ fun MoteIconButton(
     content: @Composable () -> Unit,
 ) {
     val palette = LocalMotePalette.current
-    IconButton(
-        onClick = onClick,
+    Box(
         modifier = modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(palette.raised),
+            .size(44.dp)
+            .clickable(
+                onClickLabel = contentDescription,
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides (tint ?: palette.text)
-            ) {
-                content()
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(palette.raised),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides (tint ?: palette.text)
+                ) {
+                    content()
+                }
             }
         }
     }

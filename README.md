@@ -6,7 +6,7 @@
 
 Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API。网络请求仍由各自内置的 URLSession / HttpURLConnection 完成；Android 额外使用 Coil 加载需要鉴权的远端图片。
 
-**当前版本：0.3.5 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**当前版本：0.3.6 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
@@ -50,10 +50,10 @@ Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定�
 
 从 [Releases](https://github.com/usxs/mote-app/releases/latest) 下载：
 
-- `Mote-0.3.5-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
-- `Mote-Android-0.3.5.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
-- `Mote-0.3.5-source.zip`：双端源码快照。
-- `SHA256SUMS-0.3.5.txt`：校验和。
+- `Mote-0.3.6-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
+- `Mote-Android-0.3.6.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
+- `Mote-0.3.6-source.zip`：双端源码快照。
+- `SHA256SUMS-0.3.6.txt`：校验和。
 
 #### iOS / iPadOS
 
@@ -149,6 +149,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.3.6`：继续压缩 Android 顶栏图标按钮：可见圆从 30dp 缩到 26dp，图标 15–16dp，但外层保留 44dp 触控热区，点按范围不跟着缩小；Material `IconButton` 的固定布局留白改为只扩大点击区域，不再把可见按钮撑大。
 - `0.3.5`：修复 Android 版本号仍硬编码显示 0.3.3 的问题：更多页、关于页与请求 User-Agent 全部改为读取 `BuildConfig.VERSION_NAME`；站点信息页不再用客户端版本做兜底。iOS 同步版本号。
 - `0.3.4`：Android 仪表盘补齐发布趋势、内容洞察与最近动态，移除底部的下拉 / 刷新提示；启动改为完整快照门禁，彻底消除进入时闪现有默认数据的问题；扫码绑定与重新绑定按 iOS 重新设计，拉开右上角扫码和刷新按钮的间距；补齐 `mote://bind` 深链；启动错误页与 iOS 对齐。iOS 同步版本号。
 - `0.3.3`：Android 新增深色模式、液态玻璃五项底栏与页面动效；补齐文章编辑、瞬间发布 / 编辑 / 草稿 / 多图、评论审核与回复、媒体上传、页面和导航管理，与 iOS 使用同一套业务逻辑；修正仪表盘把连接状态误写成“已发布”的问题；瞬间图标与 iOS 对齐为横向闪电。
@@ -174,7 +175,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API. Networking stays on URLSession / HttpURLConnection; Android additionally uses Coil for authenticated remote images.
 
-**Version 0.3.5 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**Version 0.3.6 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
@@ -205,10 +206,10 @@ The Android client mirrors the iOS information architecture and visual system: Q
 
 From [Releases](https://github.com/usxs/mote-app/releases/latest):
 
-- `Mote-0.3.5-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
-- `Mote-Android-0.3.5.apk` — debug-signed Android beta for sideloading.
-- `Mote-0.3.5-source.zip` — source snapshot for both clients.
-- `SHA256SUMS-0.3.5.txt` — checksums.
+- `Mote-0.3.6-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
+- `Mote-Android-0.3.6.apk` — debug-signed Android beta for sideloading.
+- `Mote-0.3.6-source.zip` — source snapshot for both clients.
+- `SHA256SUMS-0.3.6.txt` — checksums.
 
 ### Build
 
@@ -235,6 +236,7 @@ Android requires JDK 17 and Android SDK 36.
 
 ### Changelog
 
+- `0.3.6` — Further shrank the Android top-bar icon buttons to a 26dp visible circle with 15–16dp glyphs, while keeping a 44dp touch target. The fixed Material `IconButton` layout padding no longer inflates the visible button.
 - `0.3.5` — Fixed Android still displaying 0.3.3: the More page, About page, and request User-Agent now read `BuildConfig.VERSION_NAME`; the site info page no longer falls back to the client version. iOS version synced.
 - `0.3.4` — Android dashboard now includes publishing trends, insights, and recent activity; removed the pull-to-refresh hint; launch waits for a complete snapshot so placeholder data never flashes; pairing and re-pairing were rebuilt against the iOS flow with better spacing between the QR and refresh buttons; added `mote://bind` deep links; aligned the launch error screen with iOS. iOS version synced.
 - `0.3.3` — Android gained dark mode, a Liquid Glass five-tab bar, and page transitions; added full post editor, moment composer/editor/drafts/multi-image upload, comment moderation and replies, media upload, pages, and navigation management with the same business logic as iOS; fixed the dashboard showing a hard-coded “Published” state; aligned the Moments bolt icon with iOS.
