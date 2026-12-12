@@ -1,5 +1,6 @@
 package com.usxs.mote.android.ui
 
+import com.usxs.mote.android.BuildConfig
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -1789,7 +1790,7 @@ private fun MoreScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteViewMod
                         Text(state.site?.title ?: "Mote", color = palette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Text(state.session?.baseUrl.orEmpty(), color = palette.secondary, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    MotePill("v0.3.3", palette.accent)
+                    MotePill("v${BuildConfig.VERSION_NAME}", palette.accent)
                 }
                 Spacer(Modifier.height(10.dp))
                 Text("Android 客户端", color = palette.secondary, fontSize = 11.sp)
@@ -1824,7 +1825,7 @@ private fun MoreScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteViewMod
         item {
             SectionLabel("关于")
             MoteCard(padding = PaddingValues(0.dp)) {
-                MoreRow("版本", Icons.Outlined.Article, "0.3.3") { MoteChrome.openDetail("about") }
+                MoreRow("版本", Icons.Outlined.Article, BuildConfig.VERSION_NAME) { MoteChrome.openDetail("about") }
                 MoreDivider()
                 MoreRow("解除绑定", Icons.Outlined.Person) { confirmUnbind = true }
             }

@@ -1,5 +1,6 @@
 package com.usxs.mote.android.data
 
+import com.usxs.mote.android.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -896,7 +897,7 @@ class MoteApi(
             readTimeout = if (method == "GET") 20_000 else 120_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-API-Key", apiKey)
-            setRequestProperty("User-Agent", "Mote-Android/0.3.3")
+            setRequestProperty("User-Agent", "Mote-Android/${BuildConfig.VERSION_NAME}")
             if (body != null) {
                 doOutput = true
                 if (contentType != null) setRequestProperty("Content-Type", contentType)

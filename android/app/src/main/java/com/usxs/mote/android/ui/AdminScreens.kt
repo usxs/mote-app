@@ -1,5 +1,6 @@
 package com.usxs.mote.android.ui
 
+import com.usxs.mote.android.BuildConfig
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -742,7 +743,7 @@ fun SiteSettingsScreen(vm: MoteViewModel, state: MoteUiState) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         MotePill(if (state.connected) "已连接" else "未连接", if (state.connected) palette.success else palette.warning)
                         if (state.privateOn) MotePill("私密模式", palette.warning)
-                        MotePill(state.version ?: "v0.3.3", palette.secondary)
+                        MotePill(state.version ?: "—", palette.secondary)
                     }
                 }
             }
@@ -844,7 +845,7 @@ fun AboutScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Mote", color = palette.text, fontFamily = com.usxs.mote.android.ui.theme.MoteSerif, fontSize = 30.sp)
                     Text("一个安静写字的角落。", color = palette.secondary, fontSize = 13.sp)
-                    Text("版本 0.3.3", color = palette.text, fontSize = 12.sp)
+                    Text("版本 ${BuildConfig.VERSION_NAME}", color = palette.text, fontSize = 12.sp)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Android 客户端与 iOS 共用同一套站点 API。文章、瞬间、评论、媒体、页面和导航都在这里管理。",
