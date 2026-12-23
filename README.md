@@ -1,5 +1,9 @@
 # Mote 全平台客户端
 
+<!-- no-claude-badge:start -->
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-dc2626.svg)](./LICENSE) [![Anthropic Claude: Prohibited](https://img.shields.io/badge/Anthropic_Claude-Prohibited-111827.svg)](./CLAUDE.md)
+<!-- no-claude-badge:end -->
+
 [中文](#中文) · [English](#english)
 
 <img src="Design/AppIcon/renders/orbit.png" width="96" align="right" alt="Mote icon">
