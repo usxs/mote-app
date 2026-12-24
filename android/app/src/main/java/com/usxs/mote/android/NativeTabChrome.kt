@@ -35,7 +35,29 @@ class NativeTabChrome(context: Context) : FrameLayout(context) {
         isFocusable = false
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
+    // 对齐 iOS TabView 系统角标：16pt 高、红底白字、无阴影、胶囊/圆形自适应。
+    private val badge = TextView(context).apply {
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        textSize = 10f
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        includeFontPadding = false
+        minWidth = dp(16)
+        minimumWidth = dp(16)
+        minHeight = dp(16)
+        minimumHeight = dp(16)
+        setPadding(dp(4), 0, dp(4), 0)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(8).toFloat()
+            setColor(0xFFFF3B30.toInt())
+        }
+        visibility = View.GONE
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
     private var dark = false
+    private var reviewCount = 0
+    private var tabBarVisible = true
 
     init {
         clipChildren = false
@@ -80,7 +102,7 @@ class NativeTabChrome(context: Context) : FrameLayout(context) {
                 LiquidGlassTabBar.TabItem("仪表盘", icon(R.drawable.ic_tab_dashboard)),
                 LiquidGlassTabBar.TabItem("内容", icon(R.drawable.ic_tab_content)),
                 LiquidGlassTabBar.TabItem("瞬间", icon(R.drawable.ic_tab_moment)),
-                LiquidGlassTabBar.TabItem("评论", icon(R.drawable.ic_tab_comments)),
+                LiquidGlassTabBar.TabItem("审核", icon(R.drawable.ic_tab_review)),
                 LiquidGlassTabBar.TabItem("更多", icon(R.drawable.ic_tab_more)),
             )
         )
@@ -105,6 +127,15 @@ class NativeTabChrome(context: Context) : FrameLayout(context) {
             Unit
         }
         addView(bar)
+        addView(
+            badge,
+            LayoutParams(
+                LayoutParams.WRAP_CONTENT,
+                dp(16),
+                Gravity.TOP or Gravity.START,
+            ),
+        )
+        bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionBadge() }
 
         droplet?.apply {
             // 选中胶囊只做一块轻磨砂底，不折射标签文字/图标，
@@ -140,6 +171,7 @@ class NativeTabChrome(context: Context) : FrameLayout(context) {
                 }
                 launch {
                     MoteChrome.tabBarVisible.collect { visible ->
+                        tabBarVisible = visible
                         if (visible) {
                             bar.visibility = View.VISIBLE
                             bar.animate()
@@ -153,11 +185,44 @@ class NativeTabChrome(context: Context) : FrameLayout(context) {
                             bar.alpha = 0f
                             bar.translationY = dp(24).toFloat()
                         }
+                        updateBadgeVisibility()
                         isClickable = !visible
                     }
                 }
             }
         }
+    }
+
+    fun setReviewBadge(count: Int) {
+        reviewCount = count.coerceAtLeast(0)
+        badge.text = if (reviewCount > 99) "99+" else reviewCount.toString()
+        updateBadgeVisibility()
+        post { positionBadge() }
+    }
+
+    private fun updateBadgeVisibility() {
+        badge.visibility = if (tabBarVisible && reviewCount > 0) View.VISIBLE else View.GONE
+    }
+
+    private fun positionBadge() {
+        if (badge.visibility != View.VISIBLE || bar.width <= 0) return
+        val row = (0 until bar.childCount)
+            .map { bar.getChildAt(it) }
+            .filterIsInstance<LinearLayout>()
+            .firstOrNull { it.childCount == 5 }
+            ?: return
+        val reviewTab = row.getChildAt(3) as? LinearLayout ?: return
+        val icon = reviewTab.getChildAt(0) ?: return
+        val barLoc = IntArray(2).also { bar.getLocationInWindow(it) }
+        val ownLoc = IntArray(2).also { getLocationInWindow(it) }
+        val iconLoc = IntArray(2).also { icon.getLocationInWindow(it) }
+        val badgeWidth = badge.width.takeIf { it > 0 } ?: dp(16)
+        val x = (barLoc[0] - ownLoc[0]) + (iconLoc[0] - barLoc[0]) +
+            icon.width / 2 + dp(6) - badgeWidth / 2
+        val y = (barLoc[1] - ownLoc[1]) + (iconLoc[1] - barLoc[1]) -
+            dp(5)
+        badge.x = x.toFloat()
+        badge.y = y.toFloat()
     }
 
     fun attachBackdrop(source: View) {

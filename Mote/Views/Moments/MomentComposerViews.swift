@@ -253,6 +253,13 @@ struct MomentEditorView: View {
                     }
                     .pickerStyle(.segmented)
 
+                    VStack(spacing: 10) {
+                        Toggle("editor.field.pinned", isOn: $model.pinned)
+                            .toggleStyle(MoteCompactToggleStyle())
+                        Toggle("editor.field.hidden", isOn: $model.hidden)
+                            .toggleStyle(MoteCompactToggleStyle())
+                    }
+
                     Text("\(model.remainingCharacters)")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(model.remainingCharacters < 0 ? Color.red : AppTheme.textSecondary)

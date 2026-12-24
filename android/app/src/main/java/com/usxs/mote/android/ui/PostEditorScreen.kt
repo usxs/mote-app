@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -92,7 +93,7 @@ import com.usxs.mote.android.data.PostDetail
 import com.usxs.mote.android.data.PostInput
 import com.usxs.mote.android.data.Tag
 import com.usxs.mote.android.ui.theme.LocalMotePalette
-import com.usxs.mote.android.ui.theme.MoteSerif
+import com.usxs.mote.android.ui.theme.MoteDisplay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -165,7 +166,7 @@ fun PostEditorScreen(vm: MoteViewModel, state: MoteUiState, postId: Long?) {
     }
 
     fun upload(bytes: ByteArray, filename: String, mime: String, onPath: (String) -> Unit) {
-        vm.uploadMedia(bytes, filename, mime) { onPath(it.path) }
+        vm.uploadMedia(bytes, filename, mime, onDone = { onPath(it.path) })
     }
 
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -276,8 +277,8 @@ fun PostEditorScreen(vm: MoteViewModel, state: MoteUiState, postId: Long?) {
     if (showDelete && postId != null) {
         AlertDialog(
             onDismissRequest = { showDelete = false },
-            title = { Text("删除文章") },
-            text = { Text("删除后无法恢复，确定继续吗？") },
+            title = { Text("移入回收站？") },
+            text = { Text("文章会移入回收站，可在回收站中恢复。") },
             confirmButton = {
                 TextButton(onClick = {
                     showDelete = false
@@ -304,6 +305,9 @@ fun PostEditorScreen(vm: MoteViewModel, state: MoteUiState, postId: Long?) {
                         )
                     }
                     if (postId != null) {
+                        IconButton(onClick = { MoteChrome.openDetail("post-revisions:$postId") }) {
+                            Icon(Icons.Outlined.History, contentDescription = "历史版本", tint = palette.text)
+                        }
                         IconButton(onClick = { showDelete = true }) {
                             Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除", tint = palette.warning)
                         }
@@ -329,13 +333,13 @@ fun PostEditorScreen(vm: MoteViewModel, state: MoteUiState, postId: Long?) {
                             OutlinedTextField(
                                 value = title,
                                 onValueChange = { title = it },
-                                placeholder = { Text("文章标题", color = palette.secondary, fontFamily = MoteSerif, fontSize = 24.sp) },
+                                placeholder = { Text("文章标题", color = palette.secondary, fontFamily = MoteDisplay, fontSize = 24.sp) },
                                 textStyle = TextStyle(
                                     color = palette.text,
-                                    fontFamily = MoteSerif,
+                                    fontFamily = MoteDisplay,
                                     fontSize = 24.sp,
                                     lineHeight = 32.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Normal,
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -870,10 +874,10 @@ fun PostDetailScreen(vm: MoteViewModel, state: MoteUiState, postId: Long) {
                         Text(
                             detail.title,
                             color = palette.text,
-                            fontFamily = MoteSerif,
+                            fontFamily = MoteDisplay,
                             fontSize = 27.sp,
                             lineHeight = 36.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Normal,
                         )
                         if (detail.excerpt.isNotBlank()) {
                             Text(detail.excerpt, color = palette.secondary, fontSize = 14.sp, lineHeight = 22.sp)

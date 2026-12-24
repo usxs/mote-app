@@ -63,6 +63,22 @@ final class SiteSessionStore: ObservableObject {
         siteInfo?.logo
     }
 
+    private func debugStoredSite() -> StoredSite? {
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        guard let rawURL = env["MOTE_DEBUG_BIND_URL"],
+              let key = env["MOTE_DEBUG_BIND_KEY"],
+              let payload = try? QRCodeParser.makePayload(urlString: rawURL, apiKey: key) else {
+            return nil
+        }
+        let stored = StoredSite(baseURL: payload.baseURL, apiKey: payload.apiKey, boundAt: Date())
+        try? KeychainService.saveSite(stored)
+        return stored
+        #else
+        return nil
+        #endif
+    }
+
     func bootstrap(force: Bool = false) async {
         guard force || !didBootstrap else { return }
         didBootstrap = true
@@ -74,7 +90,7 @@ final class SiteSessionStore: ObservableObject {
         isOffline = false
         offlineMessage = nil
 
-        guard let stored = KeychainService.loadSite() else {
+        guard let stored = KeychainService.loadSite() ?? debugStoredSite() else {
             site = nil
             me = nil
             siteInfo = nil

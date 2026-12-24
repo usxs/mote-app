@@ -139,6 +139,64 @@ struct TopCommenter: Decodable, Sendable, Identifiable {
     var id: String { name }
 }
 
+// MARK: - Friend links
+
+struct FriendLink: Decodable, Sendable, Identifiable {
+    let id: Int64
+    let name: String
+    let url: String
+    let icon: String
+    let email: String
+    let description: String
+    let status: String
+    let sortOrder: Int
+    let createdAt: Int64
+    let updatedAt: Int64
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, url, icon, email, description, status
+        case sortOrder = "sort_order"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+}
+
+struct LinkInput: Encodable, Sendable {
+    let name: String
+    let url: String
+    let icon: String
+    let email: String
+    let description: String
+    let status: String
+    let sortOrder: Int
+
+    enum CodingKeys: String, CodingKey {
+        case name, url, icon, email, description, status
+        case sortOrder = "sort_order"
+    }
+}
+
+struct LinkUpdateInput: Encodable, Sendable {
+    let name: String
+    let url: String
+    let icon: String
+    let email: String
+    let description: String
+    let status: String
+    let sortOrder: Int
+    let reason: String
+
+    enum CodingKeys: String, CodingKey {
+        case name, url, icon, email, description, status, reason
+        case sortOrder = "sort_order"
+    }
+}
+
+struct LinkListPayload: Decodable, Sendable {
+    let links: [FriendLink]
+    let counts: [String: Int]?
+}
+
 // MARK: - Pagination
 
 struct Pagination: Decodable, Sendable {
@@ -235,6 +293,8 @@ struct Moment: Decodable, Sendable, Identifiable {
     let contentHTML: String?
     let images: [String]
     let status: String
+    let pinned: Bool
+    let hidden: Bool
     let createdAt: Int64
     let updatedAt: Int64
     let likeCount: Int
@@ -242,7 +302,7 @@ struct Moment: Decodable, Sendable, Identifiable {
     let pendingCommentCount: Int
 
     enum CodingKeys: String, CodingKey {
-        case id, content, images, status
+        case id, content, images, status, pinned, hidden
         case contentHTML = "content_html"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
@@ -257,6 +317,8 @@ struct Moment: Decodable, Sendable, Identifiable {
         contentHTML: String?,
         images: [String],
         status: String,
+        pinned: Bool = false,
+        hidden: Bool = false,
         createdAt: Int64,
         updatedAt: Int64,
         likeCount: Int,
@@ -268,6 +330,8 @@ struct Moment: Decodable, Sendable, Identifiable {
         self.contentHTML = contentHTML
         self.images = images
         self.status = status
+        self.pinned = pinned
+        self.hidden = hidden
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.likeCount = likeCount
@@ -282,6 +346,8 @@ struct Moment: Decodable, Sendable, Identifiable {
         contentHTML = try container.decodeIfPresent(String.self, forKey: .contentHTML)
         images = try container.decodeIfPresent([String].self, forKey: .images) ?? []
         status = try container.decodeIfPresent(String.self, forKey: .status) ?? "draft"
+        pinned = try container.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
+        hidden = try container.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
         createdAt = try container.decodeIfPresent(Int64.self, forKey: .createdAt) ?? 0
         updatedAt = try container.decodeIfPresent(Int64.self, forKey: .updatedAt) ?? 0
         likeCount = try container.decodeIfPresent(Int.self, forKey: .likeCount) ?? 0

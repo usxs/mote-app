@@ -12,16 +12,18 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.usxs.mote.android.R
 
 val MoteAccent = Color(0xFF9B3520)
 val MoteAccentDark = Color(0xFFEFA078)
 val MoteCream = Color(0xFFFAF6F0)
 val MoteCreamDark = Color(0xFF161513)
-val MoteSerif = FontFamily.Serif
+val MoteDisplay = FontFamily(Font(R.font.smiley_sans_oblique, FontWeight.Normal))
 
 // Legacy light aliases are kept for the QR scanner and any small shared widget.
 val LightBackground = Color(0xFFFAF6F0)
@@ -142,26 +144,26 @@ private val MoteShapes = Shapes(
 
 private val MoteTypography = Typography(
     displaySmall = TextStyle(
-        fontFamily = MoteSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = MoteDisplay,
+        fontWeight = FontWeight.Normal,
         fontSize = 34.sp,
         lineHeight = 39.sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = MoteSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = MoteDisplay,
+        fontWeight = FontWeight.Normal,
         fontSize = 28.sp,
         lineHeight = 33.sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = MoteSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = MoteDisplay,
+        fontWeight = FontWeight.Normal,
         fontSize = 23.sp,
         lineHeight = 28.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = MoteSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = MoteDisplay,
+        fontWeight = FontWeight.Normal,
         fontSize = 21.sp,
         lineHeight = 26.sp,
     ),

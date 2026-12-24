@@ -10,7 +10,7 @@
 
 Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API。网络请求仍由各自内置的 URLSession / HttpURLConnection 完成；Android 额外使用 Coil 加载需要鉴权的远端图片。
 
-**当前版本：0.3.7 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**当前版本：0.4.0 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
@@ -36,7 +36,7 @@ Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI
 | Android 折叠屏 / 平板 | Beta | 宽屏内容居中限宽 760dp；暂未提供 iPad 式侧栏双栏 |
 | HarmonyOS | 暂未提供 | 当前环境没有 DevEco Studio / HarmonyOS SDK，按计划取消 |
 
-Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定、启动门控、概览仪表盘、五项底栏与详情页。两端都提供完整的文章 / 瞬间 / 评论 / 媒体 / 页面 / 导航管理流程，不再区分“只读端”和“创作端”。HarmonyOS 因当前环境没有 DevEco Studio / HarmonyOS SDK，按计划取消。
+Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定、启动门控、概览仪表盘、五项底栏（仪表盘 / 内容 / 瞬间 / 审核 / 更多）与详情页。两端都提供完整的文章 / 瞬间 / 审核 / 媒体 / 页面 / 导航管理流程，不再区分“只读端”和“创作端”。HarmonyOS 因当前环境没有 DevEco Studio / HarmonyOS SDK，按计划取消。
 
 ### 功能
 
@@ -44,20 +44,23 @@ Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定�
 - **超时与离线**：启动最多等待 20 秒；超时或断网时进入主界面并显示“未连接”横幅，可随时重试；身份校验连续失败 3 次会回到扫码页并弹窗提示。
 - **扫码绑定**：VisionKit / CameraX 扫描后台生成的二维码，校验 `GET /api/auth/me` 的 `scope == "write"` 后加密保存；兼容 `mote://bind?url=...&key=...` 与手动输入。
 - **仪表盘**：站点信息、文章 / 瞬间 / 评论 / 媒体统计、发布趋势、最近动态；iPad 使用自适应侧栏 + 多列，Android 宽屏居中限宽。
-- **内容创作（双端）**：文章分页筛选、Markdown 编辑器、本地草稿、服务端渲染预览、封面与正文图片上传、分类 / 标签 / 定时发布 / 置顶 / 评论开关 / 隐藏 / 加密。
-- **瞬间 / 评论 / 媒体 / 页面 / 导航（双端）**：完整移动端管理流程，包括快速发布、草稿、多图、评论审核与回复、媒体上传/删除、页面编辑和导航分组排序。
+- **内容创作（双端）**：文章分类筛选、Markdown 编辑器、本地草稿、服务端渲染预览、封面与正文图片上传、分类 / 标签 / 定时发布 / 置顶 / 评论开关 / 隐藏 / 加密；文章删除会移入回收站，支持恢复、彻底删除、清空与修订历史查看 / 恢复。
+- **瞬间 / 页面 / 导航（双端）**：瞬间支持快速发布、草稿、多图、置顶与隐藏，以及回收站恢复 / 彻底删除；页面支持编辑、回收站与修订历史；导航支持分组与排序。
+- **审核与友链（双端）**：底栏「审核」合并评论审核与友链审核，展示待审核总数角标（iOS 原生角标 / Android 同款红色角标）；支持评论通过 / 拒绝 / 删除与回复，友链通过 / 拒绝（可填拒绝原因）/ 删除 / 详情。
+- **媒体库（双端）**：上传、删除、分组管理与分组筛选、移动分组、批量选择 / 移动 / 删除、ALT 编辑，并支持复制链接与 Markdown。
 - **瞬间互动（双端）**：查看点赞数 / 评论数 / 待审数，展开评论并回复；站长回复显示认证徽章。
 - **深色与动效（双端）**：跟随系统或手动切换浅色 / 深色；Android 五项底栏使用液态玻璃材质，页面切换、卡片入场与按钮按压采用克制的原生动效。
+- **关于与更新（双端）**：展示当前版本与 GitHub 最新 Release；发现新版本时 Android 可直接下载 APK，iOS 跳转 Release 页面。
 - **启动快照保护**：App 进入后台时覆盖为品牌奶油色，避免系统启动快照泄露旧页面或造成冷启动闪烁。
 
 ### 下载
 
 从 [Releases](https://github.com/usxs/mote-app/releases/latest) 下载：
 
-- `Mote-0.3.7-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
-- `Mote-Android-0.3.7.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
-- `Mote-0.3.7-source.zip`：双端源码快照。
-- `SHA256SUMS-0.3.7.txt`：校验和。
+- `Mote-0.4.0-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
+- `Mote-Android-0.4.0.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
+- `Mote-0.4.0-source.zip`：双端源码快照。
+- `SHA256SUMS-0.4.0.txt`：校验和。
 
 #### iOS / iPadOS
 
@@ -130,6 +133,7 @@ cd android
 - 浅色：背景 `#FAF6F0`，卡片 `#FFFFFF`，强调色 `#9B3520`，正文 `#1F1D1B`，分割线 `#EAE2D6`。
 - 深色：背景 `#161513`，卡片 `#22201D`，强调色 `#EFA078`，正文 `#F4EFE6`，分割线 `#2E2B27`。
 - 启动页使用 `#F7F4EE`。
+- 字体：标题统一使用内置的得意黑（Smiley Sans Oblique，400，中英文同一字体，不做合成加粗）；正文、按钮与控件继续使用系统字体。
 
 ### 目录
 
@@ -153,6 +157,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.4.0`：适配 Mote 1.0.6，移除专题功能与相关 API 调用，文章筛选改为分类；底栏「评论」升级为「审核」，合并评论审核与友链审核并展示待审核总数角标（iOS 原生角标 / Android 同款红色角标）；新增友链审核、媒体库分组 / 移动 / 批量删除 / ALT 编辑、文章与瞬间及页面回收站、文章与页面修订历史；瞬间支持置顶与隐藏；「更多」页补齐媒体库、回收站、页面与导航入口；「关于」页新增 GitHub 最新版本检测与下载入口；标题字体改用内置得意黑（Smiley Sans Oblique，OFL）。
 - `0.3.7`：瞬间图片改为应用内全屏灯箱：iOS 支持双击 / 捏合缩放、拖动和下滑关闭；Android 支持双击 / 捏合缩放与拖动，列表和详情页不再跳出独立预览页。
 - `0.3.6`：继续压缩 Android 顶栏图标按钮：可见圆从 30dp 缩到 26dp，图标 15–16dp，但外层保留 44dp 触控热区，点按范围不跟着缩小；Material `IconButton` 的固定布局留白改为只扩大点击区域，不再把可见按钮撑大。
 - `0.3.5`：修复 Android 版本号仍硬编码显示 0.3.3 的问题：更多页、关于页与请求 User-Agent 全部改为读取 `BuildConfig.VERSION_NAME`；站点信息页不再用客户端版本做兜底。iOS 同步版本号。
@@ -180,7 +185,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API. Networking stays on URLSession / HttpURLConnection; Android additionally uses Coil for authenticated remote images.
 
-**Version 0.3.7 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**Version 0.4.0 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
@@ -195,7 +200,7 @@ Native multi-platform admin clients for self-hosted [Mote](https://github.com/us
 | Android foldables / tablets | Beta | Content centered at a 760dp max width; no iPad-style sidebar yet |
 | HarmonyOS | Not available | No DevEco Studio / HarmonyOS SDK in the build environment; cancelled by design |
 
-The Android client mirrors the iOS information architecture and visual system: QR-first pairing, launch gating, the overview dashboard, a five-tab bottom bar, and full detail flows. Both clients now support the complete authoring and moderation workflow for posts, moments, comments, media, pages, and navigation.
+The Android client mirrors the iOS information architecture and visual system: QR-first pairing, launch gating, the overview dashboard, a five-tab bottom bar (Dashboard / Content / Moments / Review / More), and full detail flows. Both clients now support the complete authoring and moderation workflow for posts, moments, review, media, pages, and navigation.
 
 ### Highlights
 
@@ -203,7 +208,11 @@ The Android client mirrors the iOS information architecture and visual system: Q
 - **Timeout + offline:** launch waits up to 20 seconds; on timeout or network failure the shell opens with an “Offline” banner and retry. Three failed identity checks return to pairing with an alert.
 - **Pairing:** QR scan with `GET /api/auth/me` scope validation, Keychain on Apple platforms, Android Keystore AES-GCM on Android.
 - **Adaptive layout:** iPad four-column metrics and landscape; Android centers wide content at a 760dp max width.
-- **Authoring on both platforms:** Markdown editor, preview, covers and inline images, categories/tags, scheduling, pinning, comments, visibility, and encryption on iOS and Android.
+- **Authoring on both platforms:** category filters, Markdown editor, preview, covers and inline images, categories/tags, scheduling, pinning, comments, visibility, and encryption; deleted posts go to the recycle bin with restore, permanent delete, empty-all, and post revision history.
+- **Moments, pages, navigation:** moments support quick publishing, drafts, multi-image posts, pin/hide, and recycle bin; pages support editing, recycle bin, and revision history; navigation supports groups and ordering.
+- **Review + friend links:** the Review tab combines comment moderation and friend-link review with a total pending badge (native iOS badge / matching red badge on Android); approve, reject (with optional reason), delete, and view details.
+- **Media library:** upload, delete, group management and filtering, move between groups, batch select/move/delete, ALT editing, and copy link/Markdown.
+- **About + updates:** shows the current version and the latest GitHub release; Android can download the APK directly while iOS opens the release page.
 - **Dark mode + motion:** system or manual light/dark appearance; Android uses a Liquid Glass five-tab bar with restrained page, card, and press animations.
 - **Snapshot privacy:** the app covers itself with the brand canvas when backgrounded, so launch snapshots never expose an old screen.
 
@@ -211,10 +220,10 @@ The Android client mirrors the iOS information architecture and visual system: Q
 
 From [Releases](https://github.com/usxs/mote-app/releases/latest):
 
-- `Mote-0.3.7-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
-- `Mote-Android-0.3.7.apk` — debug-signed Android beta for sideloading.
-- `Mote-0.3.7-source.zip` — source snapshot for both clients.
-- `SHA256SUMS-0.3.7.txt` — checksums.
+- `Mote-0.4.0-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
+- `Mote-Android-0.4.0.apk` — debug-signed Android beta for sideloading.
+- `Mote-0.4.0-source.zip` — source snapshot for both clients.
+- `SHA256SUMS-0.4.0.txt` — checksums.
 
 ### Build
 
@@ -241,6 +250,7 @@ Android requires JDK 17 and Android SDK 36.
 
 ### Changelog
 
+- `0.4.0` — Adapted for Mote 1.0.6: removed the topics feature and its API calls, switched post filtering to categories; renamed the Comments tab to Review, merging comment moderation and friend-link review with a total pending badge (native iOS badge / matching red badge on Android); added friend-link review, media groups / move / batch delete / ALT editing, recycle bins for posts, moments, and pages, and revision history for posts and pages; moments now support pinning and hiding; More now includes Media, Recycle Bin, Pages, and Navigation; About checks the latest GitHub release and offers a download entry; headings now use bundled Smiley Sans Oblique (OFL).
 - `0.3.7` — Moment images now open in an in-app full-screen lightbox. iOS adds double-tap/pinch zoom, panning, and swipe-down dismiss; Android adds double-tap/pinch zoom and panning from both the list and detail screens instead of a separate preview page.
 - `0.3.6` — Further shrank the Android top-bar icon buttons to a 26dp visible circle with 15–16dp glyphs, while keeping a 44dp touch target. The fixed Material `IconButton` layout padding no longer inflates the visible button.
 - `0.3.5` — Fixed Android still displaying 0.3.3: the More page, About page, and request User-Agent now read `BuildConfig.VERSION_NAME`; the site info page no longer falls back to the client version. iOS version synced.

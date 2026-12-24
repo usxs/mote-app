@@ -54,6 +54,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usxs.mote.android.ui.theme.LocalMotePalette
+import com.usxs.mote.android.ui.theme.MoteDisplay
 import com.usxs.mote.android.ui.theme.MotePalette
 
 @Composable
@@ -284,8 +285,8 @@ fun ScreenHeader(
                 title,
                 color = palette.text,
                 fontSize = 21.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = com.usxs.mote.android.ui.theme.MoteSerif,
+                fontWeight = FontWeight.Normal,
+                fontFamily = MoteDisplay,
             )
             if (subtitle != null) {
                 Text(subtitle, color = palette.secondary, fontSize = 12.sp)

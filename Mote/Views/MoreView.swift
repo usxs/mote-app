@@ -5,10 +5,18 @@ struct MoreView: View {
 
     @State private var showRebind = false
     @State private var showUnbindConfirmation = false
+    @State private var showAppInfo: Bool
     @State private var showMediaLibrary = false
     @State private var showPages = false
     @State private var showNav = false
-    @State private var showAppInfo = false
+
+    init() {
+        #if DEBUG
+        _showAppInfo = State(initialValue: ProcessInfo.processInfo.environment["MOTE_DEBUG_ABOUT"] == "1")
+        #else
+        _showAppInfo = State(initialValue: false)
+        #endif
+    }
 
     var body: some View {
         NavigationStack {
@@ -48,6 +56,9 @@ struct MoreView: View {
                 MediaLibraryView()
                     .environmentObject(session)
             }
+            .sheet(isPresented: $showAppInfo) {
+                AppInfoView()
+            }
             .sheet(isPresented: $showPages) {
                 PagesView()
                     .environmentObject(session)
@@ -55,18 +66,6 @@ struct MoreView: View {
             .sheet(isPresented: $showNav) {
                 NavManagementView()
                     .environmentObject(session)
-            }
-            .sheet(isPresented: $showAppInfo) {
-                AppInfoView()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .moteOpenMedia)) { _ in
-                showMediaLibrary = true
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .moteOpenPages)) { _ in
-                showPages = true
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .moteOpenNav)) { _ in
-                showNav = true
             }
             .confirmationDialog(
                 "more.unbindTitle",
@@ -80,16 +79,26 @@ struct MoreView: View {
             } message: {
                 Text("more.unbindMessage")
             }
+            .onReceive(NotificationCenter.default.publisher(for: .moteOpenMedia)) { _ in
+                showMediaLibrary = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .moteOpenPages)) { _ in
+                showPages = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .moteOpenNav)) { _ in
+                showNav = true
+            }
             .onChange(of: session.site) { _, _ in
                 if showRebind {
                     showRebind = false
                 }
-            }        }
+            }
+        }
     }
 
     private var header: some View {
         Text("more.title")
-            .font(.system(.largeTitle, design: .serif, weight: .bold))
+            .font(AppTheme.displayFont(size: 34, relativeTo: .largeTitle))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 2)
     }
@@ -172,24 +181,18 @@ struct MoreView: View {
             ) {
                 showMediaLibrary = true
             }
-
-            Divider()
-                .overlay(Theme.separator.opacity(0.5))
-
+            Divider().overlay(Theme.separator.opacity(0.55))
             managementRow(
                 icon: "doc.text",
-                title: "more.pages",
+                title: "pages.title",
                 detail: "more.pagesDetail"
             ) {
                 showPages = true
             }
-
-            Divider()
-                .overlay(Theme.separator.opacity(0.5))
-
+            Divider().overlay(Theme.separator.opacity(0.55))
             managementRow(
-                icon: "list.bullet.rectangle",
-                title: "more.nav",
+                icon: "list.bullet",
+                title: "nav.title",
                 detail: "more.navDetail"
             ) {
                 showNav = true

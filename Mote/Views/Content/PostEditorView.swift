@@ -35,6 +35,7 @@ struct PostEditorView: View {
     @State private var unlockPassword = ""
     @State private var showMoreSettings = false
     @State private var showMarkdownToolbar = false
+    @State private var showRevisions = false
 
     init(postID: Int64?, onSaved: @escaping () -> Void) {
         self.postID = postID
@@ -143,6 +144,16 @@ struct PostEditorView: View {
                 guard let client = session.apiClient else { return }
                 await model.load(using: client)
             }
+            .sheet(isPresented: $showRevisions) {
+                if let postID {
+                    RevisionsView(target: .post(postID)) {
+                        if let client = session.apiClient {
+                            Task { await model.load(using: client) }
+                        }
+                    }
+                    .environmentObject(session)
+                }
+            }
             .onChange(of: model.autosaveToken) { _, _ in
                 model.noteChange()
             }            .sheet(item: $sheet) { destination in
@@ -227,7 +238,7 @@ struct PostEditorView: View {
     private var metadataCard: some View {
         VStack(alignment: .leading, spacing: 13) {
             TextField("editor.field.title.placeholder", text: $model.title, axis: .vertical)
-                .font(.system(.title2, design: .serif, weight: .bold))
+                .font(AppTheme.displayFont(size: 22, relativeTo: .title2))
                 .foregroundStyle(AppTheme.textPrimary)
                 .lineLimit(2 ... 4)
 
@@ -306,6 +317,17 @@ struct PostEditorView: View {
             tagSection
 
             coverSection
+
+            if postID != nil {
+                Button {
+                    showRevisions = true
+                } label: {
+                    Label("revisions.title", systemImage: "clock.arrow.circlepath")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                .buttonStyle(.plain)
+            }
 
             DisclosureGroup(isExpanded: $showMoreSettings) {
                 VStack(alignment: .leading, spacing: 11) {
@@ -509,7 +531,7 @@ struct PostEditorView: View {
                         .font(.system(size: 30, weight: .light))
                         .foregroundStyle(AppTheme.accent)
                     Text("editor.locked.title")
-                        .font(.system(.headline, design: .serif))
+                        .font(AppTheme.displayFont(size: 17, relativeTo: .headline))
                     Text("editor.locked.message")
                         .font(.subheadline)
                         .foregroundStyle(AppTheme.textSecondary)

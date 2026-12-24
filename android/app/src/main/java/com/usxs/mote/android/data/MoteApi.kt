@@ -38,6 +38,64 @@ data class Stats(
     val media: Long,
 )
 
+data class FriendLink(
+    val id: Long,
+    val name: String,
+    val url: String,
+    val icon: String = "",
+    val email: String = "",
+    val description: String = "",
+    val status: String = "pending",
+    val sortOrder: Int = 0,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+data class LinkCounts(
+    val pending: Long = 0,
+    val approved: Long = 0,
+    val rejected: Long = 0,
+) {
+    val all: Long get() = pending + approved + rejected
+}
+
+data class LinkList(
+    val links: List<FriendLink>,
+    val counts: LinkCounts,
+)
+
+data class LinkInput(
+    val name: String,
+    val url: String,
+    val icon: String,
+    val email: String,
+    val description: String,
+    val status: String,
+    val sortOrder: Int,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("name", name)
+        put("url", url)
+        put("icon", icon)
+        put("email", email)
+        put("description", description)
+        put("status", status)
+        put("sort_order", sortOrder)
+    }
+
+    companion object {
+        fun from(link: FriendLink): LinkInput = LinkInput(
+            name = link.name,
+            url = link.url,
+            icon = link.icon,
+            email = link.email,
+            description = link.description,
+            status = link.status,
+            sortOrder = link.sortOrder,
+        )
+    }
+}
+
 data class PostSummary(
     val id: Long,
     val title: String,
@@ -45,6 +103,9 @@ data class PostSummary(
     val updatedAt: Long,
     val category: String? = null,
     val views: Long = 0,
+    val tags: List<String> = emptyList(),
+    val pinned: Boolean = false,
+    val hidden: Boolean = false,
 )
 
 data class MomentSummary(
@@ -56,6 +117,8 @@ data class MomentSummary(
     val pendingCommentCount: Long = 0,
     val status: String = "published",
     val images: List<String> = emptyList(),
+    val pinned: Boolean = false,
+    val hidden: Boolean = false,
 )
 
 data class CommentSummary(
@@ -213,17 +276,23 @@ data class Moment(
     val likeCount: Long,
     val commentCount: Long,
     val pendingCommentCount: Long,
+    val pinned: Boolean = false,
+    val hidden: Boolean = false,
 )
 
 data class MomentInput(
     val content: String,
     val images: List<String>,
     val status: String,
+    val pinned: Boolean = false,
+    val hidden: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("content", content)
         put("images", JSONArray(images))
         put("status", status)
+        put("pinned", pinned)
+        put("hidden", hidden)
     }
 }
 
@@ -236,6 +305,8 @@ data class MediaItem(
     val width: Int?,
     val height: Int?,
     val thumbnail: String?,
+    val alt: String = "",
+    val groupId: Long? = null,
     val createdAt: Long,
 ) {
     val previewPath: String get() = thumbnail?.takeIf { it.isNotBlank() } ?: path
@@ -245,6 +316,56 @@ data class MediaPage(
     val items: List<MediaItem>,
     val page: Int,
     val totalPages: Int,
+)
+
+data class MediaGroup(
+    val id: Long,
+    val name: String,
+    val uuid: String = "",
+    val isDefault: Boolean = false,
+    val count: Long = 0,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+data class RevisionSummary(
+    val id: Long,
+    val targetType: String,
+    val targetId: Long,
+    val title: String,
+    val createdAt: Long,
+)
+
+data class RevisionDetail(
+    val id: Long,
+    val targetType: String,
+    val targetId: Long,
+    val title: String,
+    val createdAt: Long,
+    val excerpt: String = "",
+    val content: String = "",
+    val status: String = "",
+)
+
+data class RecycleItem(
+    val kind: String,
+    val id: Long,
+    val title: String,
+    val slug: String = "",
+    val status: String = "",
+    val deletedAt: Long = 0,
+    val updatedAt: Long = 0,
+)
+
+data class RecycleResult(
+    val items: List<RecycleItem>,
+    val retentionDays: Int = 0,
+    val total: Long = 0,
+)
+
+data class ContentTarget(
+    val kind: String,
+    val id: Long,
 )
 
 data class PageSummary(
@@ -488,6 +609,30 @@ class MoteApi(
             .optJSONArray("data").objects().map { it.toPostSummary() }
     }
 
+    suspend fun links(status: String = ""): LinkList = withContext(Dispatchers.IO) {
+        val suffix = if (status.isBlank()) "" else "?status=${encodeQuery(status)}"
+        val data = envelope("api/admin/links$suffix").optJSONObject("data")
+        val countsRaw = data?.optJSONObject("counts") ?: JSONObject()
+        LinkList(
+            links = (data?.optJSONArray("links") ?: JSONArray()).objects().map { it.toFriendLink() },
+            counts = LinkCounts(
+                pending = countsRaw.optLong("pending"),
+                approved = countsRaw.optLong("approved"),
+                rejected = countsRaw.optLong("rejected"),
+            ),
+        )
+    }
+
+    suspend fun updateLink(id: Long, input: LinkInput, reason: String = ""): FriendLink = withContext(Dispatchers.IO) {
+        val body = input.toJson().apply { if (reason.isNotBlank()) put("reason", reason) }
+        envelope("api/admin/links/$id", "PUT", body).getJSONObject("data").toFriendLink()
+    }
+
+    suspend fun deleteLink(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/links/$id", "DELETE")
+        Unit
+    }
+
     suspend fun post(id: Long): PostDetail = withContext(Dispatchers.IO) {
         envelope("api/admin/posts/$id").getJSONObject("data").toPostDetail()
     }
@@ -587,10 +732,20 @@ class MoteApi(
         }
     }
 
-    suspend fun comments(page: Int = 1, limit: Int = 40, status: String = ""): List<CommentSummary> =
+    suspend fun comments(
+        page: Int = 1,
+        limit: Int = 40,
+        status: String = "",
+        target: String = "",
+    ): List<CommentSummary> =
         withContext(Dispatchers.IO) {
-            val suffix = if (status.isBlank()) "" else "&status=${encodeQuery(status)}"
-            envelope("api/admin/comments?page=$page&limit=$limit$suffix")
+            val params = buildList {
+                add("page=$page")
+                add("limit=$limit")
+                if (status.isNotBlank()) add("status=${encodeQuery(status)}")
+                if (target.isNotBlank()) add("target=${encodeQuery(target)}")
+            }
+            envelope("api/admin/comments?${params.joinToString("&")}")
                 .optJSONArray("data").objects().map { it.toCommentSummary() }
         }
 
@@ -610,9 +765,17 @@ class MoteApi(
         Unit
     }
 
-    suspend fun media(page: Int = 1, limit: Int = 60, query: String = ""): MediaPage =
+    suspend fun media(
+        page: Int = 1,
+        limit: Int = 60,
+        query: String = "",
+        groupId: Long? = null,
+    ): MediaPage =
         withContext(Dispatchers.IO) {
-            val suffix = if (query.isBlank()) "" else "&q=${encodeQuery(query)}"
+            val suffix = buildString {
+                if (query.isNotBlank()) append("&q=${encodeQuery(query)}")
+                if (groupId != null && groupId > 0) append("&group_id=$groupId")
+            }
             val json = envelope("api/admin/media?page=$page&limit=$limit$suffix")
             val meta = json.optJSONObject("meta")?.optJSONObject("pagination")
             MediaPage(
@@ -622,11 +785,22 @@ class MoteApi(
             )
         }
 
-    suspend fun uploadMedia(bytes: ByteArray, filename: String, mime: String): MediaItem =
+    suspend fun uploadMedia(
+        bytes: ByteArray,
+        filename: String,
+        mime: String,
+        groupId: Long? = null,
+    ): MediaItem =
         withContext(Dispatchers.IO) {
             val boundary = "MoteBoundary${System.currentTimeMillis()}"
             val safeName = filename.ifBlank { "image.jpg" }
             val output = ByteArrayOutputStream()
+            if (groupId != null && groupId > 0) {
+                output.write("--$boundary\r\n".toByteArray())
+                output.write("Content-Disposition: form-data; name=\"group_id\"\r\n\r\n".toByteArray())
+                output.write(groupId.toString().toByteArray())
+                output.write("\r\n".toByteArray())
+            }
             output.write(
                 "--$boundary\r\n".toByteArray()
             )
@@ -647,6 +821,105 @@ class MoteApi(
 
     suspend fun deleteMedia(id: Long) = withContext(Dispatchers.IO) {
         envelope("api/admin/media/$id", "DELETE")
+        Unit
+    }
+
+    suspend fun updateMediaAlt(id: Long, alt: String): MediaItem = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("alt", alt)
+        envelope("api/admin/media/$id/alt", "PATCH", body).getJSONObject("data").toMediaItem()
+    }
+
+    suspend fun mediaGroups(): List<MediaGroup> = withContext(Dispatchers.IO) {
+        envelope("api/admin/media/groups").optJSONArray("data").objects().map { it.toMediaGroup() }
+    }
+
+    suspend fun createMediaGroup(name: String): MediaGroup = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("name", name)
+        envelope("api/admin/media/groups", "POST", body).getJSONObject("data").toMediaGroup()
+    }
+
+    suspend fun updateMediaGroup(id: Long, name: String): MediaGroup = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("name", name)
+        envelope("api/admin/media/groups/$id", "PUT", body).getJSONObject("data").toMediaGroup()
+    }
+
+    suspend fun deleteMediaGroup(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/media/groups/$id", "DELETE")
+        Unit
+    }
+
+    suspend fun moveMedia(ids: List<Long>, groupId: Long) = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("ids", JSONArray(ids))
+            put("group_id", groupId)
+        }
+        envelope("api/admin/media/move", "POST", body)
+        Unit
+    }
+
+    suspend fun postRevisions(postId: Long): List<RevisionSummary> = withContext(Dispatchers.IO) {
+        envelope("api/admin/posts/$postId/revisions").optJSONArray("data").objects().map { it.toRevisionSummary() }
+    }
+
+    suspend fun revision(id: Long): RevisionDetail = withContext(Dispatchers.IO) {
+        val data = envelope("api/admin/revisions/$id").getJSONObject("data")
+        val payload = data.optJSONObject("data") ?: JSONObject()
+        RevisionDetail(
+            id = data.optLong("id"),
+            targetType = data.optString("target_type"),
+            targetId = data.optLong("target_id"),
+            title = data.optString("title", payload.optString("title")),
+            createdAt = data.optLong("created_at"),
+            excerpt = payload.optString("excerpt"),
+            content = payload.optString("content"),
+            status = payload.optString("status"),
+        )
+    }
+
+    suspend fun restoreRevision(id: Long) = withContext(Dispatchers.IO) {
+        envelope("api/admin/revisions/$id/restore", "POST", JSONObject())
+        Unit
+    }
+
+    suspend fun recycle(kind: String = "", query: String = ""): RecycleResult = withContext(Dispatchers.IO) {
+        val params = buildList {
+            add("page=1")
+            add("limit=100")
+            if (kind.isNotBlank()) add("kind=${encodeQuery(kind)}")
+            if (query.isNotBlank()) add("q=${encodeQuery(query)}")
+        }
+        val json = envelope("api/admin/recycle?${params.joinToString("&")}")
+        val data = json.optJSONObject("data")
+        RecycleResult(
+            items = (data?.optJSONArray("items") ?: JSONArray()).objects().map {
+                RecycleItem(
+                    kind = it.optString("kind"),
+                    id = it.optLong("id"),
+                    title = it.optString("title", "未命名"),
+                    slug = it.optString("slug"),
+                    status = it.optString("status"),
+                    deletedAt = it.optLong("deleted_at"),
+                    updatedAt = it.optLong("updated_at"),
+                )
+            },
+            retentionDays = data?.optInt("retention_days") ?: 0,
+            total = json.optJSONObject("meta")?.optJSONObject("pagination")?.optLong("total") ?: 0,
+        )
+    }
+
+    suspend fun recycleBulk(action: String, items: List<ContentTarget>) = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("action", action)
+            put("items", JSONArray().apply {
+                items.forEach { item ->
+                    put(JSONObject().apply {
+                        put("kind", item.kind)
+                        put("id", item.id)
+                    })
+                }
+            })
+        }
+        envelope("api/admin/recycle/bulk", "POST", body)
         Unit
     }
 
@@ -752,6 +1025,9 @@ class MoteApi(
         updatedAt = optLong("updated_at"),
         category = categoryOrNull(),
         views = optLong("views"),
+        tags = optJSONArray("tags").objects().map { it.optString("name") }.filter { it.isNotBlank() },
+        pinned = optBoolean("pinned"),
+        hidden = optBoolean("hidden"),
     )
 
     private fun JSONObject.categoryOrNull(): String? {
@@ -804,6 +1080,8 @@ class MoteApi(
         pendingCommentCount = optLong("pending_comment_count"),
         status = optString("status", "published"),
         images = optJSONArray("images").strings(),
+        pinned = optBoolean("pinned"),
+        hidden = optBoolean("hidden"),
     )
 
     private fun JSONObject.toMoment(): Moment = Moment(
@@ -816,6 +1094,21 @@ class MoteApi(
         likeCount = optLong("like_count"),
         commentCount = optLong("comment_count"),
         pendingCommentCount = optLong("pending_comment_count"),
+        pinned = optBoolean("pinned"),
+        hidden = optBoolean("hidden"),
+    )
+
+    private fun JSONObject.toFriendLink(): FriendLink = FriendLink(
+        id = optLong("id"),
+        name = optString("name", "未命名"),
+        url = optString("url"),
+        icon = optString("icon"),
+        email = optString("email"),
+        description = optString("description"),
+        status = optString("status", "pending"),
+        sortOrder = optInt("sort_order"),
+        createdAt = optLong("created_at"),
+        updatedAt = optLong("updated_at"),
     )
 
     private fun JSONObject.toCommentSummary(): CommentSummary = CommentSummary(
@@ -842,6 +1135,26 @@ class MoteApi(
         width = optInt("width").takeIf { it > 0 },
         height = optInt("height").takeIf { it > 0 },
         thumbnail = optString("thumbnail").ifBlank { null },
+        alt = optString("alt"),
+        groupId = optLong("group_id").takeIf { it > 0 },
+        createdAt = optLong("created_at"),
+    )
+
+    private fun JSONObject.toMediaGroup(): MediaGroup = MediaGroup(
+        id = optLong("id"),
+        name = optString("name", "未命名"),
+        uuid = optString("uuid"),
+        isDefault = optBoolean("is_default"),
+        count = optLong("count"),
+        createdAt = optLong("created_at"),
+        updatedAt = optLong("updated_at"),
+    )
+
+    private fun JSONObject.toRevisionSummary(): RevisionSummary = RevisionSummary(
+        id = optLong("id"),
+        targetType = optString("target_type"),
+        targetId = optLong("target_id"),
+        title = optString("title", "未命名"),
         createdAt = optLong("created_at"),
     )
 

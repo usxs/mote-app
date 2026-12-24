@@ -42,6 +42,10 @@
 	<string>用于扫描后台生成的绑定二维码，把此设备连接到你的 Mote 站点。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于连接局域网内的自托管 Mote 站点。</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>SmileySans-Oblique.ttf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

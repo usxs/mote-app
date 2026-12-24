@@ -1,6 +1,13 @@
 package com.usxs.mote.android.ui
 
 import com.usxs.mote.android.BuildConfig
+import com.usxs.mote.android.data.MediaGroup
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -29,12 +36,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Language
@@ -42,8 +55,10 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -70,7 +85,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.usxs.mote.android.MoteUiState
 import com.usxs.mote.android.MoteViewModel
+import com.usxs.mote.android.data.AppRelease
 import com.usxs.mote.android.data.MediaItem
+import com.usxs.mote.android.data.fetchLatestAppRelease
+import com.usxs.mote.android.data.isDifferentAppVersion
 import com.usxs.mote.android.data.MoteApi
 import com.usxs.mote.android.data.NavGroup
 import com.usxs.mote.android.data.NavGroupInput
@@ -81,6 +99,7 @@ import com.usxs.mote.android.data.PageInput
 import com.usxs.mote.android.data.PageSummary
 import com.usxs.mote.android.ui.theme.LocalMotePalette
 import com.usxs.mote.android.ui.theme.MoteAppearance
+import com.usxs.mote.android.ui.theme.MoteDisplay
 import com.usxs.mote.android.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -100,7 +119,7 @@ private fun formatSize(bytes: Long): String {
 // ---------------------------------------------------------------------------
 
 @Composable
-fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState) {
+fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState, embedded: Boolean = false) {
     val palette = LocalMotePalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -108,17 +127,28 @@ fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState) {
     var query by remember { mutableStateOf("") }
     var uploading by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<MediaItem?>(null) }
-    var pendingDelete by remember { mutableStateOf<MediaItem?>(null) }
+    var selecting by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var manageGroups by remember { mutableStateOf(false) }
+    var newGroupName by remember { mutableStateOf("") }
+    var renamingGroup by remember { mutableStateOf<MediaGroup?>(null) }
+    var deletingGroup by remember { mutableStateOf<MediaGroup?>(null) }
+    var pendingBatchDelete by remember { mutableStateOf(false) }
+    var moveDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { vm.loadMedia() }
+    LaunchedEffect(Unit) {
+        vm.loadMediaGroups()
+        vm.loadMedia(query, state.mediaGroupId)
+    }
     LaunchedEffect(query) {
         kotlinx.coroutines.delay(300)
-        vm.loadMedia(query)
+        vm.loadMedia(query, state.mediaGroupId)
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isEmpty() || session == null) return@rememberLauncherForActivityResult
+        val targetGroup = state.mediaGroupId
         scope.launch {
             uploading = true
             error = null
@@ -126,9 +156,10 @@ fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState) {
                 val api = MoteApi(session.baseUrl, session.apiKey)
                 uris.forEach { uri ->
                     val picked = readPickedImage(context, uri) ?: return@forEach
-                    api.uploadMedia(picked.bytes, picked.filename, picked.mime)
+                    api.uploadMedia(picked.bytes, picked.filename, picked.mime, groupId = targetGroup)
                 }
-                vm.loadMedia(query)
+                vm.loadMediaGroups()
+                vm.loadMedia(query, targetGroup)
             } catch (t: Throwable) {
                 error = t.localizedMessage ?: "上传失败"
             } finally {
@@ -137,8 +168,14 @@ fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState) {
         }
     }
 
+    fun clearSelection() {
+        selectedIds = emptySet()
+        selecting = false
+    }
+
     if (selected != null) {
         val item = selected!!
+        var alt by remember(item.id, item.alt) { mutableStateOf(item.alt) }
         AlertDialog(
             onDismissRequest = { selected = null },
             title = { Text(item.filename, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -147,31 +184,36 @@ fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState) {
                     MoteImage(
                         session = session,
                         path = item.path,
-                        modifier = Modifier.fillMaxWidth().height(220.dp),
+                        modifier = Modifier.fillMaxWidth().height(200.dp),
                         contentScale = ContentScale.Fit,
                     )
                     Text("${formatSize(item.size)} · ${item.width ?: "?"}×${item.height ?: "?"}", color = palette.secondary, fontSize = 11.sp)
                     Text(item.path, color = palette.secondary, fontSize = 10.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    MoteTextField(alt, { alt = it }, "替代文本 ALT", placeholder = "用于无障碍与 SEO")
+                    MoteSecondaryButton(
+                        text = "复制 Markdown",
+                        onClick = {
+                            val url = session?.let { mediaUrl(it, item.path) } ?: item.path
+                            val markdown = "![${item.filename}]($url)"
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Markdown", markdown))
+                            selected = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val url = session?.let { mediaUrl(it, item.path) } ?: item.path
-                    val markdown = "![${item.filename}]($url)"
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Markdown", markdown))
+                    vm.updateMediaAlt(item.id, alt.trim())
                     selected = null
-                }) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("复制 Markdown")
-                }
+                }) { Text("保存 ALT") }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
-                        pendingDelete = item
                         selected = null
+                        vm.deleteMedia(item.id)
                     }) { Text("删除", color = palette.warning) }
                     TextButton(onClick = { selected = null }) { Text("关闭") }
                 }
@@ -179,28 +221,152 @@ fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState) {
         )
     }
 
-    if (pendingDelete != null) {
-        val item = pendingDelete!!
+    if (pendingBatchDelete) {
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("删除媒体") },
-            text = { Text("确定删除 ${item.filename} 吗？引用了它的文章会出现空图。") },
+            onDismissRequest = { pendingBatchDelete = false },
+            title = { Text("删除 ${selectedIds.size} 张图片？") },
+            text = { Text("确定删除所选图片吗？引用了它们的文章会出现空图。") },
             confirmButton = {
                 TextButton(onClick = {
-                    pendingDelete = null
-                    vm.deleteMedia(item.id)
+                    val ids = selectedIds.toList()
+                    pendingBatchDelete = false
+                    vm.deleteMediaItems(ids)
+                    clearSelection()
                 }) { Text("删除", color = palette.warning) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { pendingBatchDelete = false }) { Text("取消") } },
+        )
+    }
+
+    if (moveDialog) {
+        AlertDialog(
+            onDismissRequest = { moveDialog = false },
+            title = { Text("移动到分组") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("default" to "默认").let { _ ->
+                        state.mediaGroups.forEach { group ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(palette.raised)
+                                    .clickable {
+                                        moveDialog = false
+                                        vm.moveMedia(selectedIds.toList(), group.id)
+                                        clearSelection()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(group.name, color = palette.text, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                                Text("${group.count}", color = palette.secondary, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { moveDialog = false }) { Text("取消") } },
+        )
+    }
+
+    if (manageGroups) {
+        AlertDialog(
+            onDismissRequest = { manageGroups = false },
+            title = { Text("分组管理") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    state.mediaGroups.forEach { group ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.raised)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(group.name, color = palette.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${group.count} 张" + if (group.isDefault) " · 默认分组" else "", color = palette.secondary, fontSize = 10.5.sp)
+                            }
+                            IconButton(onClick = { renamingGroup = group }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Outlined.Edit, contentDescription = "重命名", tint = palette.secondary, modifier = Modifier.size(16.dp))
+                            }
+                            if (!group.isDefault) {
+                                IconButton(onClick = { deletingGroup = group }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除分组", tint = palette.warning, modifier = Modifier.size(17.dp))
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    SectionLabel("新建分组")
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MoteTextField(
+                            value = newGroupName,
+                            onValueChange = { newGroupName = it },
+                            label = "分组名称",
+                            modifier = Modifier.weight(1f),
+                        )
+                        MoteSecondaryButton("新建", onClick = {
+                            if (newGroupName.isNotBlank()) {
+                                vm.saveMediaGroup(newGroupName.trim()) { newGroupName = "" }
+                            }
+                        }, enabled = newGroupName.isNotBlank())
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { manageGroups = false }) { Text("完成") } },
+        )
+    }
+
+    renamingGroup?.let { group ->
+        var name by remember(group.id) { mutableStateOf(group.name) }
+        AlertDialog(
+            onDismissRequest = { renamingGroup = null },
+            title = { Text("重命名分组") },
+            text = {
+                MoteTextField(name, { name = it }, "分组名称")
+            },
+            confirmButton = {
+                TextButton(enabled = name.isNotBlank(), onClick = {
+                    vm.saveMediaGroup(name.trim(), group.id) { renamingGroup = null }
+                }) { Text("保存") }
+            },
+            dismissButton = { TextButton(onClick = { renamingGroup = null }) { Text("取消") } },
+        )
+    }
+
+    deletingGroup?.let { group ->
+        AlertDialog(
+            onDismissRequest = { deletingGroup = null },
+            title = { Text("删除分组「${group.name}」？") },
+            text = { Text("分组内的图片会移动到默认分组。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteMediaGroup(group.id)
+                    deletingGroup = null
+                }) { Text("删除", color = palette.warning) }
+            },
+            dismissButton = { TextButton(onClick = { deletingGroup = null }) { Text("取消") } },
         )
     }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
-            title = "媒体库",
-            subtitle = "${state.media.size} 个文件",
-            onBack = { MoteChrome.closeDetail() },
+            title = "媒体",
+            subtitle = "${state.media.size} 个文件" + (state.mediaGroups.firstOrNull { it.id == state.mediaGroupId }?.let { " · ${it.name}" } ?: ""),
+            onBack = if (embedded) null else ({ MoteChrome.closeDetail() }),
             actions = {
+                TextButton(onClick = {
+                    selecting = !selecting
+                    if (!selecting) selectedIds = emptySet()
+                }) {
+                    Text(if (selecting) "取消" else "多选", color = palette.accent, fontSize = 13.sp)
+                }
                 MoteIconButton(onClick = { picker.launch("image/*") }, contentDescription = "上传图片") {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(19.dp))
                 }
@@ -213,6 +379,52 @@ fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState) {
             modifier = Modifier.padding(horizontal = 16.dp),
             placeholder = "文件名",
         )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            val allSelected = state.mediaGroupId == null
+            GroupChip("全部", allSelected) {
+                clearSelection()
+                vm.loadMedia(query, null)
+            }
+            state.mediaGroups.forEach { group ->
+                GroupChip(group.name, state.mediaGroupId == group.id) {
+                    clearSelection()
+                    vm.loadMedia(query, group.id)
+                }
+            }
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.raised)
+                    .clickable { manageGroups = true }
+                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Settings, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("分组管理", color = palette.secondary, fontSize = 11.5.sp)
+            }
+        }
+        if (selectedIds.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(palette.accentSoft)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("已选 ${selectedIds.size} 张", color = palette.accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { moveDialog = true }) { Text("移动", color = palette.accent) }
+                TextButton(onClick = { pendingBatchDelete = true }) { Text("删除", color = palette.warning) }
+            }
+        }
         if (uploading) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = palette.accent)
@@ -227,24 +439,55 @@ fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState) {
             state.mediaLoading && state.media.isEmpty() -> LoadingCard("正在加载媒体…", Modifier.padding(16.dp))
             state.media.isEmpty() -> EmptyCard(
                 "媒体库为空",
-                "上传图片后可以在文章和瞬间里使用。",
+                if (state.mediaGroupId != null) "当前分组还没有图片。" else "上传图片后可以在文章和瞬间里使用。",
                 Modifier.padding(16.dp),
                 action = { MotePrimaryButton("上传图片", { picker.launch("image/*") }) },
             )
             else -> LazyColumn(
-                contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 96.dp),
+                contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 140.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(state.media.chunked(3), key = { row -> row.joinToString("-") { it.id.toString() } }) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { item ->
-                            Box(Modifier.weight(1f).aspectRatio(1f).clickable { selected = item }) {
+                            val isSelected = item.id in selectedIds
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .then(
+                                        if (isSelected) Modifier.border(2.dp, palette.accent, RoundedCornerShape(12.dp)) else Modifier,
+                                    )
+                                    .clickable {
+                                        if (selecting) {
+                                            selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id
+                                        } else {
+                                            selected = item
+                                        }
+                                    },
+                            ) {
                                 MoteImage(
                                     session = state.session,
                                     path = item.previewPath,
                                     modifier = Modifier.fillMaxSize(),
                                     contentDescription = item.filename,
                                 )
+                                if (selecting) {
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) palette.accent else android.graphics.Color.argb(110, 0, 0, 0).let { Color(it) }),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(Icons.Outlined.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(14.dp))
+                                        }
+                                    }
+                                }
                             }
                         }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -253,6 +496,22 @@ fun MediaLibraryScreen(vm: MoteViewModel, state: MoteUiState) {
             }
         }
     }
+}
+
+@Composable
+private fun GroupChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalMotePalette.current
+    Text(
+        text = label,
+        color = if (selected) palette.onAccent else palette.secondary,
+        fontSize = 12.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) palette.accent else palette.card)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -727,7 +986,7 @@ fun SiteSettingsScreen(vm: MoteViewModel, state: MoteUiState) {
         item {
             MoteCard(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(state.site?.title ?: "StarSpace", color = palette.text, fontFamily = com.usxs.mote.android.ui.theme.MoteSerif, fontSize = 24.sp)
+                    Text(state.site?.title ?: "StarSpace", color = palette.text, fontFamily = MoteDisplay, fontSize = 24.sp, fontWeight = FontWeight.Normal)
                     if (!state.site?.description.isNullOrBlank()) {
                         Text(state.site?.description.orEmpty(), color = palette.secondary, fontSize = 12.5.sp)
                     }
@@ -825,9 +1084,38 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
+private sealed interface AboutUpdateState {
+    data object Checking : AboutUpdateState
+    data object UpToDate : AboutUpdateState
+    data class Available(val tag: String) : AboutUpdateState
+    data object Failed : AboutUpdateState
+}
+
 @Composable
 fun AboutScreen() {
     val palette = LocalMotePalette.current
+    val context = LocalContext.current
+    var updateState by remember { mutableStateOf<AboutUpdateState>(AboutUpdateState.Checking) }
+    var release by remember { mutableStateOf<AppRelease?>(null) }
+    var checkKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(checkKey) {
+        updateState = AboutUpdateState.Checking
+        runCatching { fetchLatestAppRelease() }
+            .onSuccess { latest ->
+                release = latest
+                updateState = if (isDifferentAppVersion(BuildConfig.VERSION_NAME, latest.tagName)) {
+                    AboutUpdateState.Available(latest.tagName)
+                } else {
+                    AboutUpdateState.UpToDate
+                }
+            }
+            .onFailure {
+                release = null
+                updateState = AboutUpdateState.Failed
+            }
+    }
+
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 40.dp),
@@ -836,36 +1124,169 @@ fun AboutScreen() {
         item {
             ScreenHeader(
                 title = "关于",
-                subtitle = "Mote for Android",
                 onBack = { MoteChrome.closeDetail() },
             )
         }
         item {
-            MoteCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Mote", color = palette.text, fontFamily = com.usxs.mote.android.ui.theme.MoteSerif, fontSize = 30.sp)
-                    Text("一个安静写字的角落。", color = palette.secondary, fontSize = 13.sp)
-                    Text("版本 ${BuildConfig.VERSION_NAME}", color = palette.text, fontSize = 12.sp)
-                    Spacer(Modifier.height(4.dp))
+            MoteCard(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                padding = PaddingValues(0.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
                     Text(
-                        "Android 客户端与 iOS 共用同一套站点 API。文章、瞬间、评论、媒体、页面和导航都在这里管理。",
-                        color = palette.secondary,
-                        fontSize = 12.5.sp,
-                        lineHeight = 20.sp,
+                        "Mote",
+                        color = palette.text,
+                        fontFamily = MoteDisplay,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("Android", color = palette.secondary, fontSize = 13.sp)
+                }
+                AboutDivider()
+                AboutRow("当前版本") {
+                    Text(BuildConfig.VERSION_NAME, color = palette.text, fontSize = 13.sp)
+                }
+                AboutDivider()
+                AboutRow("版本检测") {
+                    when (val current = updateState) {
+                        AboutUpdateState.Checking -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(12.dp),
+                                strokeWidth = 1.5.dp,
+                                color = palette.secondary,
+                            )
+                            Text("正在检查…", color = palette.secondary, fontSize = 13.sp)
+                        }
+                        AboutUpdateState.UpToDate -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = palette.success,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text("已是最新版本", color = palette.success, fontSize = 13.sp)
+                        }
+                        is AboutUpdateState.Available -> Text(
+                            "发现新版本",
+                            color = palette.accent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        AboutUpdateState.Failed -> Text(
+                            "检查失败，点击重试",
+                            color = palette.accent,
+                            fontSize = 13.sp,
+                            modifier = Modifier.clickable { checkKey += 1 },
+                        )
+                    }
+                }
+                if (updateState is AboutUpdateState.Available) {
+                    AboutDivider()
+                    val tag = (updateState as AboutUpdateState.Available).tag
+                    val downloadUrl = release?.apkUrl ?: release?.htmlUrl
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable(enabled = downloadUrl != null) {
+                                downloadUrl?.let { url ->
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Download,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            if (release?.apkUrl != null) "下载新版本 $tag" else "前往 GitHub 下载新版本 $tag",
+                            color = palette.accent,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Outlined.OpenInNew,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
+                AboutDivider()
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clickable {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/usxs/mote-app"))
+                            )
+                        }
+                        .padding(horizontal = 16.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Outlined.Link,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "GitHub 仓库",
+                        color = palette.text,
+                        fontSize = 13.5.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("usxs/mote-app", color = palette.secondary, fontSize = 12.sp)
+                    Spacer(Modifier.width(5.dp))
+                    Icon(
+                        Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = null,
+                        tint = palette.secondary,
+                        modifier = Modifier.size(13.dp),
                     )
                 }
             }
         }
-        item {
-            MoteCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SectionLabel("本版本")
-                    Text("· 液态玻璃底栏与深色模式", color = palette.text, fontSize = 12.5.sp)
-                    Text("· 正文编辑器与瞬间完整同步 iOS", color = palette.text, fontSize = 12.5.sp)
-                    Text("· 页面、导航、媒体库管理", color = palette.text, fontSize = 12.5.sp)
-                    Text("· 克制的内容转场动效", color = palette.text, fontSize = 12.5.sp)
-                }
-            }
-        }
     }
+}
+
+@Composable
+private fun AboutRow(label: String, trailing: @Composable () -> Unit) {
+    val palette = LocalMotePalette.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = palette.secondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        trailing()
+    }
+}
+
+@Composable
+private fun AboutDivider() {
+    HorizontalDivider(
+        color = LocalMotePalette.current.separator,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
 }

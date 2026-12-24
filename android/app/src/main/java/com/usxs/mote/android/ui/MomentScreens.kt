@@ -65,6 +65,7 @@ import androidx.core.content.FileProvider
 import com.usxs.mote.android.MoteUiState
 import com.usxs.mote.android.MoteViewModel
 import com.usxs.mote.android.data.CommentSummary
+import com.usxs.mote.android.data.ContentTarget
 import com.usxs.mote.android.data.MomentInput
 import com.usxs.mote.android.data.MomentSummary
 import com.usxs.mote.android.data.MoteApi
@@ -257,6 +258,8 @@ fun MomentComposerScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long?)
     var content by rememberSaveable(momentId) { mutableStateOf("") }
     var images by remember(momentId) { mutableStateOf<List<String>>(emptyList()) }
     var status by rememberSaveable(momentId) { mutableStateOf("published") }
+    var pinned by remember(momentId) { mutableStateOf(false) }
+    var hidden by remember(momentId) { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var statusMenu by remember { mutableStateOf(false) }
@@ -270,6 +273,8 @@ fun MomentComposerScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long?)
                 content = existing.content
                 images = existing.images
                 status = existing.status
+                pinned = existing.pinned
+                hidden = existing.hidden
                 initialized = true
             } else if (!state.momentsLoading && !loadRequested) {
                 loadRequested = true
@@ -326,7 +331,7 @@ fun MomentComposerScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long?)
         saving = true
         error = null
         vm.saveMoment(
-            MomentInput(content = content.trim(), images = images, status = status),
+            MomentInput(content = content.trim(), images = images, status = status, pinned = pinned, hidden = hidden),
             momentId,
             onDone = {
                 saving = false
@@ -339,12 +344,12 @@ fun MomentComposerScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long?)
     if (showDelete && momentId != null) {
         AlertDialog(
             onDismissRequest = { showDelete = false },
-            title = { Text("删除瞬间") },
-            text = { Text("删除后无法恢复，确定继续吗？") },
+            title = { Text("移入回收站？") },
+            text = { Text("瞬间会移入回收站，可在回收站中恢复。") },
             confirmButton = {
                 TextButton(onClick = {
                     showDelete = false
-                    vm.deleteMoment(momentId)
+                    vm.recycleBulk("delete", listOf(ContentTarget("moment", momentId)))
                     MoteChrome.closeDetail()
                 }) { Text("删除", color = palette.warning) }
             },
@@ -472,6 +477,20 @@ fun MomentComposerScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long?)
                 Text("${images.size}/9", color = palette.secondary, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
             }
 
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                MotePill(
+                    "置顶",
+                    if (pinned) palette.accent else palette.secondary,
+                    Modifier.clip(RoundedCornerShape(50)).clickable { pinned = !pinned },
+                )
+                MotePill(
+                    "隐藏",
+                    if (hidden) palette.accent else palette.secondary,
+                    Modifier.clip(RoundedCornerShape(50)).clickable { hidden = !hidden },
+                )
+                Text("点按切换置顶或隐藏", color = palette.secondary, fontSize = 11.sp)
+            }
+
             if (error != null) {
                 ErrorCard(error!!)
             }
@@ -520,12 +539,12 @@ fun MomentDetailScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long) {
     if (showDelete) {
         AlertDialog(
             onDismissRequest = { showDelete = false },
-            title = { Text("删除瞬间") },
-            text = { Text("删除后无法恢复，确定继续吗？") },
+            title = { Text("移入回收站？") },
+            text = { Text("瞬间会移入回收站，可在回收站中恢复。") },
             confirmButton = {
                 TextButton(onClick = {
                     showDelete = false
-                    vm.deleteMoment(momentId)
+                    vm.recycleBulk("delete", listOf(ContentTarget("moment", momentId)))
                     MoteChrome.closeDetail()
                 }) { Text("删除", color = palette.warning) }
             },
@@ -562,6 +581,14 @@ fun MomentDetailScreen(vm: MoteViewModel, state: MoteUiState, momentId: Long) {
                 MoteCard(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(momentDateFormat.format(Date(current.createdAt * 1000)), color = palette.secondary, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        if (current.pinned) {
+                            MotePill("置顶", palette.accent)
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        if (current.hidden) {
+                            MotePill("隐藏", palette.secondary)
+                            Spacer(Modifier.width(4.dp))
+                        }
                         MotePill(statusLabel(current.status), statusTint(current.status, palette))
                     }
                     if (current.content.isNotBlank()) {

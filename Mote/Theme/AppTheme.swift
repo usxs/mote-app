@@ -34,6 +34,18 @@ enum AppTheme {
     static var raisedFill: Color { Color(uiColor: raisedFillUIColor) }
 
 
+    static let displayFontName = "SmileySans-Oblique"
+
+    /// Display headings use the bundled Smiley Sans at its single native weight.
+    static func displayFont(size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+        .custom(displayFontName, size: size, relativeTo: style)
+    }
+
+    private static func displayUIFont(size: CGFloat, relativeTo style: UIFont.TextStyle) -> UIFont? {
+        guard let base = UIFont(name: displayFontName, size: size) else { return nil }
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
+    }
+
     /// Apply the same palette to UIKit-backed bars used by SwiftUI.
     static func applyGlobalAppearance() {
         let navigation = UINavigationBarAppearance()
@@ -42,11 +54,11 @@ enum AppTheme {
         navigation.shadowColor = dividerUIColor
         navigation.titleTextAttributes = [.foregroundColor: textPrimaryUIColor]
         navigation.largeTitleTextAttributes = [.foregroundColor: textPrimaryUIColor]
-        if let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .headline).withDesign(.serif) {
-            navigation.titleTextAttributes[.font] = UIFont(descriptor: descriptor, size: 17)
+        if let font = displayUIFont(size: 17, relativeTo: .headline) {
+            navigation.titleTextAttributes[.font] = font
         }
-        if let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .largeTitle).withDesign(.serif) {
-            navigation.largeTitleTextAttributes[.font] = UIFont(descriptor: descriptor, size: 34)
+        if let font = displayUIFont(size: 34, relativeTo: .largeTitle) {
+            navigation.largeTitleTextAttributes[.font] = font
         }
         UINavigationBar.appearance().standardAppearance = navigation
         UINavigationBar.appearance().compactAppearance = navigation
@@ -61,6 +73,20 @@ enum AppTheme {
         UITabBar.appearance().unselectedItemTintColor = textSecondaryUIColor
     }
 
+    private static let previewFontFace: String = {
+        guard let url = Bundle.main.url(forResource: "SmileySans-Oblique", withExtension: "ttf"),
+              let data = try? Data(contentsOf: url) else { return "" }
+        return """
+        @font-face {
+          font-family: "Smiley Sans";
+          src: url(data:font/ttf;base64,\(data.base64EncodedString())) format("truetype");
+          font-weight: 400;
+          font-style: normal;
+          font-display: swap;
+        }
+        """
+    }()
+
     /// CSS injected into the Markdown preview WKWebView. Keeping it here makes
     /// the preview inherit the exact same palette and dark-mode values.
     static func webPreviewCSS(dark: Bool) -> String {
@@ -73,8 +99,10 @@ enum AppTheme {
         let divider = dark ? "#2E2B27" : "#EAE2D6"
 
         return """
+        \(previewFontFace)
         :root {
           color-scheme: \(dark ? "dark" : "light");
+          font-synthesis-weight: none;
           --background: \(background);
           --surface: \(surface);
           --accent: \(accent);
@@ -96,6 +124,9 @@ enum AppTheme {
         a { color: var(--accent); }
         h1, h2, h3, h4, h5, h6 {
           color: var(--text-primary);
+          font-family: "Smiley Sans", -apple-system, sans-serif;
+          font-style: normal;
+          font-weight: 400;
           line-height: 1.3;
           margin: 1.4em 0 0.55em;
         }

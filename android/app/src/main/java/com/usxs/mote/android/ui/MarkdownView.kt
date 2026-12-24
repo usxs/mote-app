@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usxs.mote.android.data.Session
 import com.usxs.mote.android.ui.theme.LocalMotePalette
+import com.usxs.mote.android.ui.theme.MoteDisplay
 import com.usxs.mote.android.ui.theme.MotePalette
 import org.commonmark.ext.gfm.strikethrough.Strikethrough
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension
@@ -121,7 +122,8 @@ private fun RenderBlock(node: Node, session: Session?, palette: MotePalette) {
                 color = palette.text,
                 fontSize = size,
                 lineHeight = size * 1.28f,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = MoteDisplay,
+                fontWeight = FontWeight.Normal,
                 modifier = Modifier.padding(top = if (node.level <= 2) 8.dp else 2.dp),
             )
         }

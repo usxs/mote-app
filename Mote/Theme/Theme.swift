@@ -147,7 +147,7 @@ struct MoteSectionTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.system(.headline, design: .serif, weight: .semibold))
+                .font(AppTheme.displayFont(size: 17, relativeTo: .headline))
                 .foregroundStyle(AppTheme.textPrimary)
             if let subtitle {
                 Text(subtitle)

@@ -143,7 +143,7 @@ struct DashboardView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.siteTitle)
-                    .font(.system(.title3, design: .serif, weight: .bold))
+                    .font(AppTheme.displayFont(size: 20, relativeTo: .title3))
                     .lineLimit(1)
                 Text(session.domain)
                     .font(.caption)
@@ -214,7 +214,7 @@ struct DashboardView: View {
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.accent)
                     Text(session.siteTitle)
-                        .font(.system(.title, design: .serif, weight: .bold))
+                        .font(AppTheme.displayFont(size: 28, relativeTo: .title))
                         .lineLimit(2)
                     Text(session.siteDescription ?? String(localized: "dashboard.connectedSubtitle"))
                         .font(.subheadline)

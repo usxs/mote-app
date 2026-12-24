@@ -10,8 +10,24 @@ enum AppTab: Hashable {
 
 struct MainTabView: View {
     @EnvironmentObject private var session: SiteSessionStore
-    @State private var selectedTab: AppTab = .dashboard
+    @State private var selectedTab: AppTab
+    @State private var pendingLinkCount = 0
     @ObservedObject var dashboard: DashboardViewModel
+
+    init(dashboard: DashboardViewModel) {
+        self.dashboard = dashboard
+        var initialTab: AppTab = .dashboard
+        #if DEBUG
+        switch ProcessInfo.processInfo.environment["MOTE_DEBUG_TAB"] {
+        case "content": initialTab = .content
+        case "moments": initialTab = .moments
+        case "review", "comments": initialTab = .comments
+        case "more", "media": initialTab = .more
+        default: break
+        }
+        #endif
+        _selectedTab = State(initialValue: initialTab)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,12 +65,12 @@ struct MainTabView: View {
                     }
                     .tag(AppTab.moments)
 
-                CommentsView()
+                ReviewView()
                     .tabItem {
-                        Label("tab.comments", systemImage: "text.bubble")
+                        Label("tab.review", systemImage: "checkmark.shield")
                     }
                     .tag(AppTab.comments)
-                    .badge(dashboard.pendingCommentCount > 0 ? dashboard.pendingCommentCount : 0)
+                    .badge(reviewBadgeCount > 0 ? reviewBadgeCount : 0)
 
                 MoreView()
                     .tabItem {
@@ -70,9 +86,30 @@ struct MainTabView: View {
         .animation(.easeInOut(duration: 0.2), value: session.isOffline)
         .task {
             await dashboard.loadIfNeeded(using: session.apiClient)
+            await refreshPendingLinks()
         }
         .onReceive(NotificationCenter.default.publisher(for: .moteAdminDataChanged)) { _ in
-            Task { await dashboard.reload(using: session.apiClient) }
+            Task {
+                await dashboard.reload(using: session.apiClient)
+                await refreshPendingLinks()
+            }
+        }
+    }
+
+    private var reviewBadgeCount: Int {
+        dashboard.pendingCommentCount + pendingLinkCount
+    }
+
+    private func refreshPendingLinks() async {
+        guard let client = session.apiClient else {
+            pendingLinkCount = 0
+            return
+        }
+        do {
+            let payload = try await client.links(status: "pending")
+            pendingLinkCount = payload.counts?["pending"] ?? payload.links.count
+        } catch {
+            pendingLinkCount = 0
         }
     }
 }

@@ -14,6 +14,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +44,6 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
@@ -57,6 +58,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
@@ -105,7 +107,9 @@ import com.usxs.mote.android.LaunchPhase
 import com.usxs.mote.android.MoteUiState
 import com.usxs.mote.android.MoteViewModel
 import com.usxs.mote.android.QrScannerScreen
+import com.usxs.mote.android.data.Category
 import com.usxs.mote.android.data.CommentSummary
+import com.usxs.mote.android.data.ContentTarget
 import com.usxs.mote.android.data.MomentSummary
 import com.usxs.mote.android.data.PostSummary
 import com.usxs.mote.android.data.Site
@@ -113,7 +117,7 @@ import com.usxs.mote.android.data.formatDate
 import com.usxs.mote.android.data.formatRelativeDate
 import com.usxs.mote.android.ui.theme.LocalMotePalette
 import com.usxs.mote.android.ui.theme.MoteAppearance
-import com.usxs.mote.android.ui.theme.MoteSerif
+import com.usxs.mote.android.ui.theme.MoteDisplay
 import com.usxs.mote.android.ui.theme.ThemeMode
 import com.usxs.mote.android.R
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -196,7 +200,7 @@ fun MoteApp(deepLink: String? = null, onDeepLinkConsumed: () -> Unit = {}) {
                                 0 -> DashboardScreen(state = state, vm = vm, onRebind = { rebind = true })
                                 1 -> ContentScreen(state = state, vm = vm)
                                 2 -> MomentsScreen(state = state, vm = vm)
-                                3 -> CommentsScreen(state = state, vm = vm)
+                                3 -> ReviewScreen(vm = vm, state = state)
                                 else -> MoreScreen(state = state, vm = vm)
                             }
                         }
@@ -338,7 +342,9 @@ private fun DetailHost(key: String, vm: MoteViewModel, state: com.usxs.mote.andr
     ) {
         Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
         when {
+            key == "dashboard" -> DashboardDetailScreen(state = state, vm = vm)
             key == "media" -> MediaLibraryScreen(vm = vm, state = state)
+            key == "recycle" -> RecycleBinScreen(vm = vm, state = state)
             key == "pages" -> PagesScreen(vm = vm, state = state)
             key == "nav" -> NavScreen(vm = vm, state = state)
             key.startsWith("post-edit:") -> {
@@ -346,6 +352,10 @@ private fun DetailHost(key: String, vm: MoteViewModel, state: com.usxs.mote.andr
                 PostEditorScreen(vm = vm, state = state, postId = id)
             }
             key == "post-new" -> PostEditorScreen(vm = vm, state = state, postId = null)
+            key.startsWith("post-revisions:") -> {
+                val id = key.removePrefix("post-revisions:").toLongOrNull()
+                if (id != null) PostRevisionsScreen(vm = vm, state = state, postId = id)
+            }
             key.startsWith("post:") -> {
                 val id = key.removePrefix("post:").toLongOrNull()
                 if (id != null) PostDetailScreen(vm = vm, state = state, postId = id)
@@ -363,6 +373,19 @@ private fun DetailHost(key: String, vm: MoteViewModel, state: com.usxs.mote.andr
             key == "about" -> AboutScreen()
         }
         }
+    }
+}
+
+@Composable
+private fun DashboardDetailScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteViewModel) {
+    val palette = LocalMotePalette.current
+    Column(Modifier.fillMaxSize().background(palette.background)) {
+        ScreenHeader(
+            title = "站点概览",
+            subtitle = state.site?.title ?: "站点状态",
+            onBack = { MoteChrome.closeDetail() },
+        )
+        DashboardScreen(state = state, vm = vm, onRebind = {})
     }
 }
 
@@ -928,7 +951,8 @@ private fun SiteHero(state: MoteUiState) {
                     state.site?.title ?: "Mote",
                     color = palette.text,
                     fontSize = 27.sp,
-                    fontFamily = MoteSerif,
+                    fontFamily = MoteDisplay,
+                    fontWeight = FontWeight.Normal,
                     lineHeight = 31.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1003,7 +1027,7 @@ private fun DashboardStatCard(
             Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp))
         }
         Spacer(Modifier.height(8.dp))
-        Text(value, color = palette.text, fontSize = 27.sp, fontFamily = MoteSerif, lineHeight = 29.sp)
+        Text(value, color = palette.text, fontSize = 27.sp, fontFamily = MoteDisplay, fontWeight = FontWeight.Normal, lineHeight = 29.sp)
         Text(title, color = palette.text, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
         Text(caption, color = palette.secondary, fontSize = 10.5.sp, maxLines = 1)
     }
@@ -1156,7 +1180,7 @@ private fun InsightMetric(label: String, value: String, modifier: Modifier = Mod
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Text(value, color = palette.text, fontSize = 22.sp, fontFamily = MoteSerif, lineHeight = 24.sp)
+        Text(value, color = palette.text, fontSize = 22.sp, fontFamily = MoteDisplay, fontWeight = FontWeight.Normal, lineHeight = 24.sp)
         Text(label, color = palette.secondary, fontSize = 10.5.sp)
     }
 }
@@ -1320,10 +1344,16 @@ private fun ContentScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteView
     val palette = LocalMotePalette.current
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("全部") }
-    LaunchedEffect(Unit) { if (state.posts.isEmpty()) vm.loadContent() }
+    var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
+    var categoryFilter by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        if (state.posts.isEmpty()) vm.loadContent()
+        vm.categories { categories = it }
+    }
 
     val filtered = state.posts.filter {
         (filter == "全部" || statusLabel(it.status) == filter) &&
+            (categoryFilter == null || it.category == categoryFilter) &&
             (query.isBlank() || it.title.contains(query, ignoreCase = true))
     }
 
@@ -1332,6 +1362,9 @@ private fun ContentScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteView
             title = "内容",
             subtitle = "${state.stats.posts} 篇已发布 · ${state.stats.drafts} 篇草稿",
             actions = {
+                MoteIconButton(onClick = { MoteChrome.openDetail("recycle") }, contentDescription = "回收站") {
+                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
                 MoteIconButton(onClick = { MoteChrome.openDetail("post-new") }, contentDescription = "新建文章") {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
@@ -1369,11 +1402,63 @@ private fun ContentScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteView
                 )
             }
         }
+        if (categories.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val allCategories = categoryFilter == null
+                FilterChip(
+                    selected = allCategories,
+                    onClick = { categoryFilter = null },
+                    label = { Text("全部分类", fontSize = 11.5.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.accentSoft,
+                        selectedLabelColor = palette.accent,
+                        containerColor = palette.card,
+                        labelColor = palette.secondary,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = allCategories,
+                        borderColor = palette.separator,
+                        selectedBorderColor = Color.Transparent,
+                    ),
+                )
+                categories.forEach { category ->
+                    val selected = categoryFilter == category.name
+                    FilterChip(
+                        selected = selected,
+                        onClick = { categoryFilter = if (selected) null else category.name },
+                        label = { Text(category.name, fontSize = 11.5.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = palette.accentSoft,
+                            selectedLabelColor = palette.accent,
+                            containerColor = palette.card,
+                            labelColor = palette.secondary,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = palette.separator,
+                            selectedBorderColor = Color.Transparent,
+                        ),
+                    )
+                }
+            }
+        } else {
+            Spacer(Modifier.height(10.dp))
+        }
         when {
             state.contentLoading && state.posts.isEmpty() -> LoadingCard("正在加载文章…", Modifier.padding(16.dp))
             filtered.isEmpty() -> EmptyCard(
-                title = "还没有文章",
-                message = "从右上角新建，或换一个筛选条件。",
+                title = if (state.posts.isEmpty()) "还没有文章" else "没有符合条件的文章",
+                message = if (state.posts.isEmpty()) "从右上角新建，或换一个筛选条件。" else "试试切换状态或分类筛选。",
                 modifier = Modifier.padding(16.dp),
                 action = { MotePrimaryButton("新建文章", { MoteChrome.openDetail("post-new") }) },
             )
@@ -1382,7 +1467,7 @@ private fun ContentScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteView
                 verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 items(filtered, key = { it.id }) { post ->
-                    PostRow(post)
+                    PostRow(post, vm)
                 }
             }
         }
@@ -1390,9 +1475,11 @@ private fun ContentScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteView
 }
 
 @Composable
-private fun PostRow(post: PostSummary) {
+private fun PostRow(post: PostSummary, vm: MoteViewModel) {
     val palette = LocalMotePalette.current
     var menu by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val target = listOf(ContentTarget("post", post.id))
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1403,13 +1490,42 @@ private fun PostRow(post: PostSummary) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(post.title, color = palette.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    post.title,
+                    color = palette.text,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (post.pinned) {
+                    Spacer(Modifier.width(6.dp))
+                    MotePill("置顶", palette.accent)
+                }
+                if (post.hidden) {
+                    Spacer(Modifier.width(4.dp))
+                    MotePill("隐藏", palette.secondary)
+                }
+            }
             Spacer(Modifier.height(3.dp))
             Text(
                 "${post.category ?: "未分类"} · ${formatRelativeDate(post.updatedAt)} · ${post.views} 阅读",
                 color = palette.secondary,
                 fontSize = 10.5.sp,
             )
+            if (post.tags.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    post.tags.joinToString(" / "),
+                    color = palette.secondary,
+                    fontSize = 10.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         MotePill(statusLabel(post.status), statusTint(post.status, palette))
         Box {
@@ -1426,6 +1542,22 @@ private fun PostRow(post: PostSummary) {
                     },
                 )
                 DropdownMenuItem(
+                    text = { Text(if (post.pinned) "取消置顶" else "置顶", fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Outlined.PushPin, contentDescription = null, modifier = Modifier.size(17.dp)) },
+                    onClick = {
+                        menu = false
+                        vm.recycleBulk(if (post.pinned) "unpin" else "pin", target)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(if (post.hidden) "取消隐藏" else "隐藏", fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null, modifier = Modifier.size(17.dp)) },
+                    onClick = {
+                        menu = false
+                        vm.recycleBulk(if (post.hidden) "show" else "hide", target)
+                    },
+                )
+                DropdownMenuItem(
                     text = { Text("查看", fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(17.dp)) },
                     onClick = {
@@ -1433,8 +1565,30 @@ private fun PostRow(post: PostSummary) {
                         MoteChrome.openDetail("post:${post.id}")
                     },
                 )
+                DropdownMenuItem(
+                    text = { Text("删除", fontSize = 13.sp, color = palette.warning) },
+                    leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = palette.warning, modifier = Modifier.size(17.dp)) },
+                    onClick = {
+                        menu = false
+                        confirmDelete = true
+                    },
+                )
             }
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("移入回收站？") },
+            text = { Text("文章会移入回收站，可在回收站中恢复。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    vm.recycleBulk("delete", target)
+                }) { Text("删除", color = palette.warning) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } },
+        )
     }
 }
 
@@ -1529,6 +1683,7 @@ private fun MomentRow(
     val palette = LocalMotePalette.current
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val target = listOf(ContentTarget("moment", moment.id))
     MoteCard(padding = PaddingValues(14.dp), onClick = { MoteChrome.openDetail("moment:${moment.id}") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -1537,6 +1692,14 @@ private fun MomentRow(
                 fontSize = 10.5.sp,
                 modifier = Modifier.weight(1f),
             )
+            if (moment.pinned) {
+                MotePill("置顶", palette.accent)
+                Spacer(Modifier.width(4.dp))
+            }
+            if (moment.hidden) {
+                MotePill("隐藏", palette.secondary)
+                Spacer(Modifier.width(4.dp))
+            }
             MotePill(statusLabel(moment.status), statusTint(moment.status, palette))
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(30.dp)) {
@@ -1545,13 +1708,31 @@ private fun MomentRow(
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text("编辑", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(17.dp)) },
                         onClick = {
                             menu = false
                             MoteChrome.openDetail("moment-edit:${moment.id}")
                         },
                     )
                     DropdownMenuItem(
+                        text = { Text(if (moment.pinned) "取消置顶" else "置顶", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Outlined.PushPin, contentDescription = null, modifier = Modifier.size(17.dp)) },
+                        onClick = {
+                            menu = false
+                            vm.recycleBulk(if (moment.pinned) "unpin" else "pin", target)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (moment.hidden) "取消隐藏" else "隐藏", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null, modifier = Modifier.size(17.dp)) },
+                        onClick = {
+                            menu = false
+                            vm.recycleBulk(if (moment.hidden) "show" else "hide", target)
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text("删除", fontSize = 13.sp, color = palette.warning) },
+                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = palette.warning, modifier = Modifier.size(17.dp)) },
                         onClick = {
                             menu = false
                             confirmDelete = true
@@ -1604,12 +1785,12 @@ private fun MomentRow(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删除瞬间？") },
-            text = { Text("删除后无法恢复。") },
+            title = { Text("移入回收站？") },
+            text = { Text("瞬间会移入回收站，可在回收站中恢复。") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    vm.deleteMoment(moment.id)
+                    vm.recycleBulk("delete", target)
                 }) { Text("删除", color = palette.warning) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } },
@@ -1825,6 +2006,8 @@ private fun MoreScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteViewMod
             MoteCard(padding = PaddingValues(0.dp)) {
                 MoreRow("媒体库", Icons.Outlined.PhotoLibrary, state.stats.media.toString()) { MoteChrome.openDetail("media") }
                 MoreDivider()
+                MoreRow("回收站", Icons.Outlined.Delete) { MoteChrome.openDetail("recycle") }
+                MoreDivider()
                 MoreRow("页面", Icons.Outlined.Description, state.stats.pages.toString()) { MoteChrome.openDetail("pages") }
                 MoreDivider()
                 MoreRow("导航菜单", Icons.Outlined.Link) { MoteChrome.openDetail("nav") }
@@ -1839,14 +2022,6 @@ private fun MoreScreen(state: com.usxs.mote.android.MoteUiState, vm: MoteViewMod
                 MoreDivider()
                 MoreRow("解除绑定", Icons.Outlined.Person) { confirmUnbind = true }
             }
-        }
-        item {
-            Text(
-                "Mote for Android · 与 iOS 共用同一套 Mote API",
-                color = palette.secondary,
-                fontSize = 10.5.sp,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 

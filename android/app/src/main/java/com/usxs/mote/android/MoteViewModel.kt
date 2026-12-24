@@ -6,8 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.usxs.mote.android.data.BindPayload
 import com.usxs.mote.android.data.Category
 import com.usxs.mote.android.data.CommentSummary
+import com.usxs.mote.android.data.ContentTarget
 import com.usxs.mote.android.data.DashboardSnapshot
+import com.usxs.mote.android.data.FriendLink
 import com.usxs.mote.android.data.Insights
+import com.usxs.mote.android.data.LinkCounts
+import com.usxs.mote.android.data.LinkInput
+import com.usxs.mote.android.data.MediaGroup
 import com.usxs.mote.android.data.MediaItem
 import com.usxs.mote.android.data.Moment
 import com.usxs.mote.android.data.MomentInput
@@ -24,6 +29,9 @@ import com.usxs.mote.android.data.PageSummary
 import com.usxs.mote.android.data.PostDetail
 import com.usxs.mote.android.data.PostInput
 import com.usxs.mote.android.data.PostSummary
+import com.usxs.mote.android.data.RecycleItem
+import com.usxs.mote.android.data.RevisionDetail
+import com.usxs.mote.android.data.RevisionSummary
 import com.usxs.mote.android.data.Session
 import com.usxs.mote.android.data.SessionStore
 import com.usxs.mote.android.data.Site
@@ -50,8 +58,17 @@ data class MoteUiState(
     val pendingComments: List<CommentSummary> = emptyList(),
     val recentComments: List<CommentSummary> = emptyList(),
     val media: List<MediaItem> = emptyList(),
+    val mediaGroups: List<MediaGroup> = emptyList(),
+    val mediaGroupId: Long? = null,
+    val recycleItems: List<RecycleItem> = emptyList(),
+    val recycleRetentionDays: Int = 0,
+    val revisions: List<RevisionSummary> = emptyList(),
     val pages: List<PageSummary> = emptyList(),
     val navGroups: List<NavGroup> = emptyList(),
+    val links: List<FriendLink> = emptyList(),
+    val linkCounts: LinkCounts = LinkCounts(),
+    val commentStatusFilter: String = "",
+    val commentTargetFilter: String = "",
     val connected: Boolean = false,
     val privateOn: Boolean = false,
     val lastSyncedAt: Long? = null,
@@ -60,14 +77,18 @@ data class MoteUiState(
     val momentsLoading: Boolean = false,
     val commentsLoading: Boolean = false,
     val mediaLoading: Boolean = false,
+    val recycleLoading: Boolean = false,
+    val revisionsLoading: Boolean = false,
     val pagesLoading: Boolean = false,
     val navLoading: Boolean = false,
+    val linksLoading: Boolean = false,
     val message: String? = null,
     val error: String? = null,
     val launchPhase: LaunchPhase = LaunchPhase.Ready,
     val launchError: String? = null,
 ) {
     val online: Boolean get() = connected && error == null
+    val pendingReviewCount: Long get() = stats.commentsPending + linkCounts.pending
 }
 
 data class BindState(
@@ -126,7 +147,8 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
         val api = MoteApi(session.baseUrl, session.apiKey)
         try {
             val snapshot = withTimeout(25_000) { api.loadDashboard() }
-            applySnapshot(session, snapshot)
+            val linkCounts = runCatching { api.links().counts }.getOrNull()
+            applySnapshot(session, snapshot, linkCounts)
         } catch (error: MoteAuthException) {
             handleAuthFailure(error.message ?: "身份校验失败，请重新绑定站点。")
         } catch (_: TimeoutCancellationException) {
@@ -147,7 +169,11 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private fun applySnapshot(session: Session, snapshot: DashboardSnapshot) {
+    private fun applySnapshot(
+        session: Session,
+        snapshot: DashboardSnapshot,
+        linkCounts: LinkCounts? = null,
+    ) {
         _state.value = _state.value.copy(
             session = session,
             site = snapshot.site,
@@ -158,6 +184,7 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
             moments = snapshot.moments,
             pendingComments = snapshot.comments.filter { it.status == "pending" },
             recentComments = snapshot.comments,
+            linkCounts = linkCounts ?: _state.value.linkCounts,
             connected = true,
             privateOn = snapshot.site.isPrivate,
             lastSyncedAt = System.currentTimeMillis() / 1000,
@@ -195,6 +222,8 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
                 loadDashboard(showLoading = false)
                 loadPages()
                 loadNav()
+                loadLinks()
+                loadMediaGroups()
             } finally {
                 _refreshing.value = false
             }
@@ -208,7 +237,8 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
             if (showLoading) _state.value = _state.value.copy(dashboardLoading = true, error = null)
             try {
                 val snapshot = withTimeout(25_000) { api.loadDashboard() }
-                applySnapshot(session, snapshot)
+                val linkCounts = runCatching { api.links().counts }.getOrNull()
+                applySnapshot(session, snapshot, linkCounts)
             } catch (error: MoteAuthException) {
                 handleAuthFailure(error.message ?: "身份校验失败，请重新绑定站点。")
             } catch (_: TimeoutCancellationException) {
@@ -254,6 +284,8 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
                             pendingCommentCount = it.pendingCommentCount,
                             status = it.status,
                             images = it.images,
+                            pinned = it.pinned,
+                            hidden = it.hidden,
                         )
                     },
                     momentsLoading = false,
@@ -266,16 +298,19 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun loadComments(status: String = "") {
+    fun loadComments(status: String = _state.value.commentStatusFilter, target: String = _state.value.commentTargetFilter) {
         val session = _state.value.session ?: return
         val api = MoteApi(session.baseUrl, session.apiKey)
+        _state.value = _state.value.copy(commentStatusFilter = status, commentTargetFilter = target)
         viewModelScope.launch {
             _state.value = _state.value.copy(commentsLoading = true, error = null)
             try {
-                val comments = api.comments(status = status)
+                val comments = api.comments(status = status, target = target)
                 _state.value = _state.value.copy(
-                    pendingComments = comments.filter { it.status == "pending" },
+                    pendingComments = if (status.isEmpty() && target.isEmpty()) comments.filter { it.status == "pending" } else _state.value.pendingComments,
                     recentComments = comments,
+                    commentStatusFilter = status,
+                    commentTargetFilter = target,
                     commentsLoading = false,
                 )
             } catch (error: MoteAuthException) {
@@ -286,18 +321,251 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun loadMedia(query: String = "") {
+    fun loadMedia(query: String = "", groupId: Long? = _state.value.mediaGroupId) {
         val session = _state.value.session ?: return
         val api = MoteApi(session.baseUrl, session.apiKey)
+        _state.value = _state.value.copy(mediaGroupId = groupId)
         viewModelScope.launch {
             _state.value = _state.value.copy(mediaLoading = true, error = null)
             try {
-                val page = api.media(query = query)
+                val page = api.media(query = query, groupId = groupId)
                 _state.value = _state.value.copy(media = page.items, mediaLoading = false)
             } catch (error: MoteAuthException) {
                 handleAuthFailure(error.message ?: "身份校验失败。")
             } catch (error: Exception) {
                 _state.value = _state.value.copy(mediaLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun loadMediaGroups() {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val groups = MoteApi(session.baseUrl, session.apiKey).mediaGroups()
+                _state.value = _state.value.copy(mediaGroups = groups)
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun saveMediaGroup(name: String, id: Long? = null, onDone: () -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val api = MoteApi(session.baseUrl, session.apiKey)
+                if (id == null) api.createMediaGroup(name) else api.updateMediaGroup(id, name)
+                _state.value = _state.value.copy(message = if (id == null) "分组已创建" else "分组已重命名")
+                loadMediaGroups()
+                onDone()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "保存失败。")
+            }
+        }
+    }
+
+    fun deleteMediaGroup(id: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).deleteMediaGroup(id)
+                val selected = _state.value.mediaGroupId
+                _state.value = _state.value.copy(
+                    message = "分组已删除",
+                    mediaGroupId = if (selected == id) null else selected,
+                )
+                loadMediaGroups()
+                loadMedia()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun moveMedia(ids: List<Long>, groupId: Long) {
+        if (ids.isEmpty()) return
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).moveMedia(ids, groupId)
+                _state.value = _state.value.copy(message = "已移动 ${ids.size} 张图片")
+                loadMediaGroups()
+                loadMedia()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "移动失败。")
+            }
+        }
+    }
+
+    fun deleteMediaItems(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val api = MoteApi(session.baseUrl, session.apiKey)
+                ids.forEach { api.deleteMedia(it) }
+                _state.value = _state.value.copy(message = "已删除 ${ids.size} 张图片")
+                loadMediaGroups()
+                loadMedia()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun loadRecycle(kind: String = "", query: String = "") {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(recycleLoading = true, error = null)
+            try {
+                val result = MoteApi(session.baseUrl, session.apiKey).recycle(kind, query)
+                _state.value = _state.value.copy(
+                    recycleItems = result.items,
+                    recycleRetentionDays = result.retentionDays,
+                    recycleLoading = false,
+                )
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(recycleLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun recycleBulk(action: String, items: List<ContentTarget>, onDone: () -> Unit = {}) {
+        if (items.isEmpty()) return
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).recycleBulk(action, items)
+                val label = when (action) {
+                    "restore" -> "已恢复"
+                    "purge" -> "已彻底删除"
+                    "delete" -> "已移入回收站"
+                    "pin" -> "已置顶"
+                    "unpin" -> "已取消置顶"
+                    "hide" -> "已隐藏"
+                    "show" -> "已取消隐藏"
+                    else -> "已更新"
+                }
+                _state.value = _state.value.copy(message = label)
+                loadContent()
+                loadMoments()
+                loadRecycle()
+                loadDashboard(showLoading = false)
+                onDone()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "操作失败。")
+            }
+        }
+    }
+
+    fun loadPostRevisions(postId: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(revisionsLoading = true, error = null)
+            try {
+                val list = MoteApi(session.baseUrl, session.apiKey).postRevisions(postId)
+                _state.value = _state.value.copy(revisions = list, revisionsLoading = false)
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(revisionsLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun revisionDetail(id: Long, onResult: (RevisionDetail) -> Unit, onFailure: (String) -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                onResult(MoteApi(session.baseUrl, session.apiKey).revision(id))
+            } catch (error: Exception) {
+                onFailure(error.localizedMessage ?: "加载失败。")
+            }
+        }
+    }
+
+    fun restoreRevision(id: Long, onDone: () -> Unit = {}) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).restoreRevision(id)
+                _state.value = _state.value.copy(message = "已恢复到该版本")
+                loadContent()
+                onDone()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "恢复失败。")
+            }
+        }
+    }
+
+    fun loadLinks() {
+        val session = _state.value.session ?: return
+        val api = MoteApi(session.baseUrl, session.apiKey)
+        viewModelScope.launch {
+            _state.value = _state.value.copy(linksLoading = true, error = null)
+            try {
+                val result = api.links()
+                _state.value = _state.value.copy(
+                    links = result.links,
+                    linkCounts = result.counts,
+                    linksLoading = false,
+                )
+            } catch (error: MoteAuthException) {
+                handleAuthFailure(error.message ?: "身份校验失败。")
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(linksLoading = false, error = friendlyNetworkError(error))
+            }
+        }
+    }
+
+    fun setLinkStatus(link: FriendLink, status: String, reason: String = "不符合友链要求") {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                val input = LinkInput.from(link).copy(status = status)
+                MoteApi(session.baseUrl, session.apiKey).updateLink(
+                    link.id,
+                    input,
+                    reason = if (status == "rejected") reason.ifBlank { "不符合友链要求" } else "",
+                )
+                _state.value = _state.value.copy(message = when (status) {
+                    "approved" -> "友链已通过"
+                    "rejected" -> "友链已拒绝"
+                    else -> "友链状态已更新"
+                })
+                loadLinks()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "更新失败。")
+            }
+        }
+    }
+
+    fun deleteLink(id: Long) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).deleteLink(id)
+                _state.value = _state.value.copy(message = "友链已删除")
+                loadLinks()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "删除失败。")
+            }
+        }
+    }
+
+    fun updateMediaAlt(id: Long, alt: String) {
+        val session = _state.value.session ?: return
+        viewModelScope.launch {
+            try {
+                MoteApi(session.baseUrl, session.apiKey).updateMediaAlt(id, alt)
+                _state.value = _state.value.copy(message = "替代文本已保存")
+                loadMedia()
+            } catch (error: Exception) {
+                setError(error.localizedMessage ?: "保存失败。")
             }
         }
     }
@@ -438,6 +706,7 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
                 MoteApi(session.baseUrl, session.apiKey).updateCommentStatus(id, status)
                 _state.value = _state.value.copy(message = "评论状态已更新")
                 loadComments()
+                loadDashboard(showLoading = false)
             } catch (error: Exception) {
                 setError(error.localizedMessage ?: "更新失败。")
             }
@@ -451,18 +720,26 @@ class MoteViewModel(application: Application) : AndroidViewModel(application) {
                 MoteApi(session.baseUrl, session.apiKey).deleteComment(id)
                 _state.value = _state.value.copy(message = "评论已删除")
                 loadComments()
+                loadDashboard(showLoading = false)
             } catch (error: Exception) {
                 setError(error.localizedMessage ?: "删除失败。")
             }
         }
     }
 
-    fun uploadMedia(bytes: ByteArray, filename: String, mime: String, onDone: (MediaItem) -> Unit = {}) {
+    fun uploadMedia(
+        bytes: ByteArray,
+        filename: String,
+        mime: String,
+        onDone: (MediaItem) -> Unit = {},
+        groupId: Long? = _state.value.mediaGroupId,
+    ) {
         val session = _state.value.session ?: return
         viewModelScope.launch {
             try {
-                val item = MoteApi(session.baseUrl, session.apiKey).uploadMedia(bytes, filename, mime)
+                val item = MoteApi(session.baseUrl, session.apiKey).uploadMedia(bytes, filename, mime, groupId)
                 _state.value = _state.value.copy(message = "图片已上传")
+                loadMediaGroups()
                 loadMedia()
                 onDone(item)
             } catch (error: Exception) {

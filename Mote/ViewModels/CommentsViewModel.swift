@@ -30,6 +30,26 @@ enum CommentFilter: String, CaseIterable, Identifiable {
     }
 }
 
+enum CommentTargetFilter: String, CaseIterable, Identifiable {
+    case all
+    case post
+    case moment
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .all: return "common.all"
+        case .post: return "comments.target.post"
+        case .moment: return "comments.target.moment"
+        }
+    }
+
+    var apiValue: String? {
+        self == .all ? nil : rawValue
+    }
+}
+
 extension Notification.Name {
     static let moteAdminDataChanged = Notification.Name("mote.admin.data.changed")
     static let moteOpenMedia = Notification.Name("mote.open.media")
@@ -40,6 +60,7 @@ extension Notification.Name {
 @MainActor
 final class CommentsViewModel: ObservableObject {
     @Published var filter: CommentFilter = .all
+    @Published var target: CommentTargetFilter = .all
 
     @Published private(set) var comments: [Comment] = []
     @Published private(set) var pagination: Pagination?
@@ -71,7 +92,7 @@ final class CommentsViewModel: ObservableObject {
         defer { isLoading = false }
 
         do {
-            let result = try await client.comments(page: 1, limit: 20, status: filter.apiValue)
+            let result = try await client.comments(page: 1, limit: 20, status: filter.apiValue, target: target.apiValue)
             comments = result.items
             pagination = result.pagination
             page = 1
@@ -92,7 +113,7 @@ final class CommentsViewModel: ObservableObject {
         defer { isLoadingMore = false }
 
         do {
-            let result = try await client.comments(page: nextPage, limit: 20, status: filter.apiValue)
+            let result = try await client.comments(page: nextPage, limit: 20, status: filter.apiValue, target: target.apiValue)
             comments.append(contentsOf: result.items)
             pagination = result.pagination
             page = nextPage

@@ -67,13 +67,45 @@ struct APIClient: Sendable {
         try await get(path: "api/admin/moments")
     }
 
-    func comments(page: Int = 1, limit: Int = 20, status: String? = nil) async throws -> Page<Comment> {
+    func comments(
+        page: Int = 1,
+        limit: Int = 20,
+        status: String? = nil,
+        target: String? = nil
+    ) async throws -> Page<Comment> {
         var items = [
             URLQueryItem(name: "page", value: String(page)),
             URLQueryItem(name: "limit", value: String(limit))
         ]
         append(items: &items, name: "status", value: status)
+        append(items: &items, name: "target", value: target)
         return try await getPage(path: "api/admin/comments", queryItems: items)
+    }
+
+    // MARK: - Friend links
+
+    func links(status: String? = nil) async throws -> LinkListPayload {
+        var items: [URLQueryItem] = []
+        append(items: &items, name: "status", value: status)
+        return try await get(path: "api/admin/links", queryItems: items)
+    }
+
+    func updateLink(id: Int64, input: LinkInput, reason: String = "") async throws -> FriendLink {
+        let body = LinkUpdateInput(
+            name: input.name,
+            url: input.url,
+            icon: input.icon,
+            email: input.email,
+            description: input.description,
+            status: input.status,
+            sortOrder: input.sortOrder,
+            reason: reason
+        )
+        return try await send(method: "PUT", path: "api/admin/links/\(id)", body: encode(body))
+    }
+
+    func deleteLink(id: Int64) async throws {
+        let _: DeleteResult = try await send(method: "DELETE", path: "api/admin/links/\(id)")
     }
 
     func updateComment(id: Int64, status: String) async throws -> CommentUpdateResult {
@@ -220,26 +252,72 @@ struct APIClient: Sendable {
 
     // MARK: - Media
 
-    func media(page: Int = 1, limit: Int = 30, query: String? = nil) async throws -> Page<MediaItem> {
+    func media(
+        page: Int = 1,
+        limit: Int = 30,
+        query: String? = nil,
+        groupId: Int64? = nil
+    ) async throws -> Page<MediaItem> {
         var items = [
             URLQueryItem(name: "page", value: String(page)),
             URLQueryItem(name: "limit", value: String(limit))
         ]
         append(items: &items, name: "q", value: query)
+        if let groupId {
+            items.append(URLQueryItem(name: "group_id", value: String(groupId)))
+        }
         return try await getPage(path: "api/admin/media", queryItems: items)
+    }
+
+    func mediaGroups() async throws -> [MediaGroup] {
+        try await get(path: "api/admin/media/groups")
+    }
+
+    func createMediaGroup(name: String) async throws -> MediaGroup {
+        try await send(method: "POST", path: "api/admin/media/groups", body: encode(MediaGroupInput(name: name)))
+    }
+
+    func updateMediaGroup(id: Int64, name: String) async throws -> MediaGroup {
+        try await send(method: "PUT", path: "api/admin/media/groups/\(id)", body: encode(MediaGroupInput(name: name)))
+    }
+
+    func deleteMediaGroup(id: Int64) async throws {
+        let _: DeleteResult = try await send(method: "DELETE", path: "api/admin/media/groups/\(id)")
+    }
+
+    func moveMedia(ids: [Int64], groupId: Int64) async throws -> MediaMoveResult {
+        try await send(
+            method: "POST",
+            path: "api/admin/media/move",
+            body: encode(MediaMoveInput(ids: ids, groupId: groupId))
+        )
+    }
+
+    func updateMediaAlt(id: Int64, alt: String) async throws -> MediaItem {
+        try await send(method: "PATCH", path: "api/admin/media/\(id)/alt", body: encode(MediaAltInput(alt: alt)))
     }
 
     func deleteMedia(id: Int64) async throws {
         let _: DeleteResult = try await send(method: "DELETE", path: "api/admin/media/\(id)")
     }
 
-    func uploadMedia(data: Data, filename: String, mime: String = "image/jpeg") async throws -> MediaItem {
+    func uploadMedia(
+        data: Data,
+        filename: String,
+        mime: String = "image/jpeg",
+        groupId: Int64? = nil
+    ) async throws -> MediaItem {
         let boundary = "MoteBoundary-\(UUID().uuidString)"
         var body = Data()
         appendMultipart("--\(boundary)\r\n", to: &body)
         appendMultipart("Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n", to: &body)
         appendMultipart("Content-Type: \(mime)\r\n\r\n", to: &body)
         body.append(data)
+        if let groupId {
+            appendMultipart("\r\n--\(boundary)\r\n", to: &body)
+            appendMultipart("Content-Disposition: form-data; name=\"group_id\"\r\n\r\n", to: &body)
+            appendMultipart("\(groupId)", to: &body)
+        }
         appendMultipart("\r\n--\(boundary)--\r\n", to: &body)
         return try await send(
             method: "POST",
@@ -247,6 +325,54 @@ struct APIClient: Sendable {
             body: body,
             contentType: "multipart/form-data; boundary=\(boundary)",
             timeout: 120
+        )
+    }
+
+    // MARK: - Revisions and recycle bin
+
+    func postRevisions(id: Int64) async throws -> [ContentRevision] {
+        try await get(path: "api/admin/posts/\(id)/revisions")
+    }
+
+    func pageRevisions(id: Int64) async throws -> [ContentRevision] {
+        try await get(path: "api/admin/pages/\(id)/revisions")
+    }
+
+    func revision(id: Int64) async throws -> ContentRevisionDetail {
+        try await get(path: "api/admin/revisions/\(id)")
+    }
+
+    func restoreRevision(id: Int64) async throws -> ContentRevisionRestoreResult {
+        try await send(method: "POST", path: "api/admin/revisions/\(id)/restore")
+    }
+
+    func recycle(kind: String? = nil, query: String? = nil, page: Int = 1, limit: Int = 20) async throws -> RecyclePage {
+        var items = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "limit", value: String(limit))
+        ]
+        append(items: &items, name: "kind", value: kind)
+        append(items: &items, name: "q", value: query)
+        let envelope: APIEnvelope<RecyclePayload> = try await getEnvelope(path: "api/admin/recycle", queryItems: items)
+        guard envelope.ok, let payload = envelope.data else {
+            throw APIError.http(status: 200, code: envelope.error?.code, message: envelope.error?.message)
+        }
+        return RecyclePage(payload: payload, pagination: envelope.meta?.pagination)
+    }
+
+    func bulkRecycle(action: String, items: [ContentTarget]) async throws -> RecycleBulkResult {
+        try await send(
+            method: "POST",
+            path: "api/admin/recycle/bulk",
+            body: encode(RecycleBulkInput(action: action, items: items))
+        )
+    }
+
+    func clearRecycle() async throws -> RecycleClearResult {
+        try await send(
+            method: "POST",
+            path: "api/admin/recycle/clear",
+            body: encode(RecycleClearInput(confirm: true))
         )
     }
 

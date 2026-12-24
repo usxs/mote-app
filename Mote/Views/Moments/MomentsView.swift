@@ -184,6 +184,18 @@ private struct MomentCard: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(AppTheme.textSecondary)
                 Spacer(minLength: 0)
+                if moment.pinned {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityLabel(Text("editor.field.pinned"))
+                }
+                if moment.hidden {
+                    MoteStatusPill(
+                        text: "common.hidden",
+                        color: AppTheme.textSecondary
+                    )
+                }
                 MoteStatusPill(
                     text: AdminContentStatus.key(moment.status),
                     color: AdminContentStatus.color(moment.status)

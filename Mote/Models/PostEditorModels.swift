@@ -95,6 +95,8 @@ struct MomentInput: Encodable, Sendable {
     let content: String
     let images: [String]
     let status: String
+    let pinned: Bool
+    let hidden: Bool
 }
 
 struct PreviewRequest: Encodable, Sendable {

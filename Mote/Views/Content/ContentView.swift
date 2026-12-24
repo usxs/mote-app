@@ -4,6 +4,7 @@ struct ContentView: View {
     @EnvironmentObject private var session: SiteSessionStore
     @StateObject private var model = ContentViewModel()
     @State private var editorRoute: ContentEditorRoute?
+    @State private var showRecycle = false
 
     var body: some View {
         NavigationStack {
@@ -45,6 +46,14 @@ struct ContentView: View {
             .navigationTitle("content.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showRecycle = true
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .accessibilityLabel(Text("recycle.title"))
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         editorRoute = .new
@@ -59,6 +68,13 @@ struct ContentView: View {
                     Task { await model.reload(using: session.apiClient) }
                 }
                 .environmentObject(session)
+            }
+            .sheet(isPresented: $showRecycle) {
+                RecycleBinView()
+                    .environmentObject(session)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .moteAdminDataChanged)) { _ in
+                Task { await model.reload(using: session.apiClient) }
             }
             .refreshable {
                 await model.reload(using: session.apiClient)
@@ -281,6 +297,7 @@ private struct ContentPostRow: View {
             }
             .font(.caption)
             .foregroundStyle(AppTheme.textSecondary)
+
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 12)

@@ -7,6 +7,8 @@ final class MomentComposerViewModel: ObservableObject {
     @Published var content = ""
     @Published var images: [String] = []
     @Published var status = "published"
+    @Published var pinned = false
+    @Published var hidden = false
     @Published var isSaving = false
     @Published var isUploading = false
     @Published var errorMessage: String?
@@ -18,6 +20,8 @@ final class MomentComposerViewModel: ObservableObject {
         content = moment?.content ?? ""
         images = moment?.images ?? []
         status = moment?.status ?? "published"
+        pinned = moment?.pinned ?? false
+        hidden = moment?.hidden ?? false
     }
 
     var isEditing: Bool { momentID != nil }
@@ -69,7 +73,7 @@ final class MomentComposerViewModel: ObservableObject {
         errorMessage = nil
         defer { isSaving = false }
 
-        let input = MomentInput(content: trimmed, images: images, status: status)
+        let input = MomentInput(content: trimmed, images: images, status: status, pinned: pinned, hidden: hidden)
         do {
             let saved: Moment
             if let momentID {
@@ -92,6 +96,8 @@ final class MomentComposerViewModel: ObservableObject {
         content = ""
         images = []
         status = "published"
+        pinned = false
+        hidden = false
         errorMessage = nil
         didSave = false
     }

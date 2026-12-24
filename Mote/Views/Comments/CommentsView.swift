@@ -1,63 +1,95 @@
 import SwiftUI
 
 struct CommentsView: View {
+    var embedded: Bool = false
+
     @EnvironmentObject private var session: SiteSessionStore
     @StateObject private var model = CommentsViewModel()
     @State private var selectedComment: Comment?
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                statusRow
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                    .padding(.bottom, 8)
-
-                if let errorMessage = model.errorMessage, model.comments.isEmpty {
-                    AdminErrorCard(message: errorMessage) {
-                        Task { await model.reload(using: session.apiClient) }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                }
-
-                if model.isLoading && model.comments.isEmpty {
-                    AdminLoadingCard()
-                        .padding(.horizontal, 16)
-                        .padding(.top, 4)
-                    Spacer(minLength: 0)
-                } else if model.comments.isEmpty {
-                    AdminEmptyCard(
-                        icon: "text.bubble",
-                        title: "comments.empty",
-                        message: "comments.emptyHint"
-                    )
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    Spacer(minLength: 0)
-                } else {
-                    commentList
+        Group {
+            if embedded {
+                contentBody
+            } else {
+                NavigationStack {
+                    contentBody
                 }
             }
-            .background(Theme.groupedBackground)
-            .navigationTitle("comments.title")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(AppTheme.background, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .sheet(item: $selectedComment) { comment in
-                CommentDetailSheet(comment: comment, model: model)
+        }
+    }
+
+    private var contentBody: some View {
+        VStack(spacing: 0) {
+            statusRow
+                .padding(.horizontal, 16)
+                .padding(.top, embedded ? 4 : 10)
+
+            targetRow
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+
+            if let errorMessage = model.errorMessage, model.comments.isEmpty {
+                AdminErrorCard(message: errorMessage) {
+                    Task { await model.reload(using: session.apiClient) }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
             }
-            .alert("common.error", isPresented: Binding(
-                get: { model.actionError != nil },
-                set: { if !$0 { model.actionError = nil } }
-            )) {
-                Button("common.ok") { model.actionError = nil }
-            } message: {
-                Text(model.actionError ?? "")
+
+            if model.isLoading && model.comments.isEmpty {
+                AdminLoadingCard()
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+                Spacer(minLength: 0)
+            } else if model.comments.isEmpty {
+                AdminEmptyCard(
+                    icon: "text.bubble",
+                    title: "comments.empty",
+                    message: "comments.emptyHint"
+                )
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                Spacer(minLength: 0)
+            } else {
+                commentList
             }
-            .task {
-                await model.loadIfNeeded(using: session.apiClient)
+        }
+        .background(Theme.groupedBackground)
+        .navigationTitle(embedded ? "review.title" : "comments.title")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(AppTheme.background, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .sheet(item: $selectedComment) { comment in
+            CommentDetailSheet(comment: comment, model: model)
+        }
+        .alert("common.error", isPresented: Binding(
+            get: { model.actionError != nil },
+            set: { if !$0 { model.actionError = nil } }
+        )) {
+            Button("common.ok") { model.actionError = nil }
+        } message: {
+            Text(model.actionError ?? "")
+        }
+        .task {
+            await model.loadIfNeeded(using: session.apiClient)
+        }
+    }
+
+    private var targetRow: some View {
+        HStack(spacing: 7) {
+            ForEach(CommentTargetFilter.allCases) { target in
+                AdminFilterPill(
+                    title: target.title,
+                    isSelected: model.target == target
+                ) {
+                    guard model.target != target else { return }
+                    model.target = target
+                    Task { await model.reload(using: session.apiClient) }
+                }
             }
+            Spacer(minLength: 0)
         }
     }
 

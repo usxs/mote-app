@@ -2,7 +2,6 @@ import SwiftUI
 
 struct AppInfoView: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("mote.updateReminderEnabled") private var updateReminderEnabled = true
 
     @State private var updateState: UpdateState = .idle
     @State private var latestReleaseURL: URL?
@@ -23,9 +22,7 @@ struct AppInfoView: View {
                     divider
                     versionRow
                     divider
-                    updateContentRow
-                    divider
-                    updateReminderRow
+                    versionCheckRow
                     divider
                     githubRow
                 }
@@ -46,14 +43,7 @@ struct AppInfoView: View {
                 }
             }
             .task {
-                await checkForUpdatesIfNeeded()
-            }
-            .onChange(of: updateReminderEnabled) { _, enabled in
-                guard enabled else {
-                    updateState = .idle
-                    return
-                }
-                Task { await checkForUpdates() }
+                await checkForUpdates()
             }
         }
     }
@@ -66,13 +56,8 @@ struct AppInfoView: View {
                 .frame(width: 34, height: 34)
                 .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text("appInfo.name")
-                    .font(.system(.headline, design: .rounded, weight: .semibold))
-                Text("appInfo.nameDescription")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.textSecondary)
-            }
+            Text("appInfo.name")
+                .font(.system(.headline, design: .rounded, weight: .semibold))
 
             Spacer(minLength: 8)
 
@@ -95,27 +80,33 @@ struct AppInfoView: View {
         }
     }
 
-    private var updateContentRow: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Label("appInfo.updateContent", systemImage: "sparkles")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(AppTheme.textPrimary)
+    private var versionCheckRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Text("appInfo.versionCheck")
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.textSecondary)
+                Spacer(minLength: 8)
+                updateStatus
+            }
 
-            Text("appInfo.updateContentBody")
-                .font(.footnote)
-                .foregroundStyle(AppTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-    }
-
-    private var updateReminderRow: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Toggle("appInfo.updateReminder", isOn: $updateReminderEnabled)
-                .toggleStyle(MoteCompactToggleStyle())
-
-            updateStatus
+            if case .available(let tag) = updateState, let latestReleaseURL {
+                Link(destination: latestReleaseURL) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.down.circle.fill")
+                        Text("appInfo.updateDownload \(tag)")
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.right")
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(16)
     }
@@ -124,38 +115,32 @@ struct AppInfoView: View {
     private var updateStatus: some View {
         switch updateState {
         case .idle:
-            Text(updateReminderEnabled ? "appInfo.updateReminderCaption" : "appInfo.updateReminderOff")
-                .font(.caption2)
-                .foregroundStyle(AppTheme.textSecondary)
+            EmptyView()
         case .checking:
-            Label("appInfo.checking", systemImage: "arrow.triangle.2.circlepath")
-                .font(.caption2)
-                .foregroundStyle(AppTheme.textSecondary)
+            HStack(spacing: 5) {
+                ProgressView()
+                    .controlSize(.mini)
+                Text("appInfo.checking")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
         case .upToDate:
             Label("appInfo.upToDate", systemImage: "checkmark.circle")
-                .font(.caption2)
+                .font(.caption.weight(.medium))
                 .foregroundStyle(Theme.success)
-        case .available(let tag):
-            if let latestReleaseURL {
-                Link(destination: latestReleaseURL) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.down.circle.fill")
-                        Text("appInfo.updateAvailable")
-                        Text(verbatim: tag)
-                        Image(systemName: "arrow.up.right")
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-                }
-            } else {
-                Text("appInfo.updateAvailable")
-                    .font(.caption2)
+        case .available:
+            Text("appInfo.updateAvailable")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Theme.accent)
+        case .failed:
+            Button {
+                Task { await checkForUpdates() }
+            } label: {
+                Text("appInfo.checkFailed")
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(Theme.accent)
             }
-        case .failed:
-            Text("appInfo.checkFailed")
-                .font(.caption2)
-                .foregroundStyle(AppTheme.textSecondary)
+            .buttonStyle(.plain)
         }
     }
 
@@ -207,9 +192,8 @@ struct AppInfoView: View {
         return "\(version) (\(build))"
     }
 
-    private func checkForUpdatesIfNeeded() async {
-        guard updateReminderEnabled else { return }
-        await checkForUpdates()
+    private var currentVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
     }
 
     private func checkForUpdates() async {
@@ -234,23 +218,21 @@ struct AppInfoView: View {
             }
             let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
             latestReleaseURL = URL(string: release.htmlURL)
-            updateState = isNewer(release.tagName) ? .available(release.tagName) : .upToDate
+            updateState = isDifferentVersion(release.tagName) ? .available(release.tagName) : .upToDate
         } catch {
             updateState = .failed
         }
     }
 
-    private func isNewer(_ tag: String) -> Bool {
+    private func isDifferentVersion(_ tag: String) -> Bool {
         let remote = versionComponents(tag)
-        let current = versionComponents(
-            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
-        )
+        let current = versionComponents(currentVersion)
         let count = max(remote.count, current.count)
         for index in 0..<count {
             let lhs = index < remote.count ? remote[index] : 0
             let rhs = index < current.count ? current[index] : 0
             if lhs != rhs {
-                return lhs > rhs
+                return true
             }
         }
         return false
