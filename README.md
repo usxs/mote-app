@@ -285,4 +285,4 @@ Android requires JDK 17 and Android SDK 36.
 
 ## License
 
-MIT © 2026 StarSpace
+[MITNC-1.0](LICENSE) © 2026 StarSpace
