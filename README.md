@@ -1,12 +1,24 @@
-# Mote 全平台客户端
+<p align="center">
+  <img src="Design/AppIcon/renders/orbit.png" alt="Mote App" width="96">
+</p>
+
+<h1 align="center">Mote 全平台客户端</h1>
 
 <!-- no-claude-badge:start -->
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-dc2626.svg)](./LICENSE) [![Anthropic Claude: Prohibited](https://img.shields.io/badge/Anthropic_Claude-Prohibited-111827.svg)](./CLAUDE.md)
+<p align="center">
+  <a href="https://github.com/usxs/mote-app/releases/latest"><img src="https://img.shields.io/github/v/release/usxs/mote-app?label=release&color=9B3520" alt="Latest release"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-dc2626.svg" alt="License: MITNC-1.0"></a>
+  <a href="./CLAUDE.md"><img src="https://img.shields.io/badge/Anthropic_Claude-Prohibited-111827.svg" alt="Anthropic Claude: Prohibited"></a>
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/iOS%2017%2B%20%7C%20iPadOS-111827?logo=apple&logoColor=white" alt="iOS 17+ / iPadOS">
+  <img src="https://img.shields.io/badge/Android%208.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0+">
+  <img src="https://img.shields.io/badge/Swift%206%20%7C%20Kotlin%202.1-F05138?logo=swift&logoColor=white" alt="Swift 6 / Kotlin 2.1">
+  <a href="https://github.com/usxs/mote"><img src="https://img.shields.io/badge/server-Mote-9B3520" alt="Mote server"></a>
+</p>
 <!-- no-claude-badge:end -->
 
-[中文](#中文) · [English](#english)
-
-<img src="Design/AppIcon/renders/orbit.png" width="96" align="right" alt="Mote icon">
+<p align="center"><a href="#中文">中文</a> · <a href="#english">English</a></p>
 
 Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API。网络请求仍由各自内置的 URLSession / HttpURLConnection 完成；Android 额外使用 Coil 加载需要鉴权的远端图片。
 
