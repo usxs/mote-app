@@ -162,6 +162,7 @@ final class LinksViewModel: ObservableObject {
 
 struct LinksView: View {
     @EnvironmentObject private var session: SiteSessionStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = LinksViewModel()
     @State private var selectedLink: FriendLink?
 
@@ -176,18 +177,22 @@ struct LinksView: View {
                         title: "links.disabled",
                         message: "links.disabledHint"
                     )
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                 } else if let errorMessage = model.errorMessage, model.links.isEmpty {
                     AdminErrorCard(message: errorMessage) {
                         Task { await model.load(using: session.apiClient) }
                     }
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                 } else if model.isLoading && model.links.isEmpty {
                     AdminLoadingCard()
+                        .moteTransition(.opacity, reduceMotion: reduceMotion)
                 } else if model.links.isEmpty {
                     AdminEmptyCard(
                         icon: "link",
                         title: emptyTitleKey,
                         message: "links.emptyHint"
                     )
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                 } else {
                     LazyVStack(spacing: 10) {
                         ForEach(model.links) { link in
@@ -196,15 +201,21 @@ struct LinksView: View {
                             } label: {
                                 linkCard(link)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MotePressableButtonStyle(pressedScale: 0.985, pressedOpacity: 0.8))
                             .opacity(model.mutatingID == link.id ? 0.55 : 1)
+                            .moteAnimation(MoteMotion.quick, value: model.mutatingID == link.id, reduceMotion: reduceMotion)
                         }
                     }
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 28)
+            .moteAnimation(MoteMotion.standard, value: model.isLoading, reduceMotion: reduceMotion)
+            .moteAnimation(MoteMotion.standard, value: model.links.isEmpty, reduceMotion: reduceMotion)
+            .moteAnimation(MoteMotion.quick, value: model.filter, reduceMotion: reduceMotion)
+            .moteAnimation(MoteMotion.standard, value: model.moduleDisabled, reduceMotion: reduceMotion)
         }
         .background(Theme.groupedBackground)
         .refreshable {
@@ -273,8 +284,10 @@ struct LinksView: View {
                                 Capsule().stroke(Theme.separator.opacity(0.6), lineWidth: 0.6)
                             }
                         }
+                        .contentShape(Capsule())
+                        .animation(reduceMotion ? nil : MoteMotion.quick, value: model.filter == item)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.95, pressedOpacity: 0.85))
                 }
             }
             .padding(.vertical, 1)
@@ -307,7 +320,7 @@ struct LinksView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(link.name)
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .font(.system(.subheadline, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(1)
                     Text(link.url)
@@ -398,7 +411,7 @@ private struct LinkReviewSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 10) {
                             Text(link.name)
-                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .font(.system(.title3, weight: .bold))
                                 .foregroundStyle(AppTheme.textPrimary)
                             Spacer(minLength: 0)
                             let style = linkStatusStyle(link.status)

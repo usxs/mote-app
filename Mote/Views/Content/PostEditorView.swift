@@ -21,6 +21,7 @@ struct PostEditorView: View {
 
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model: PostEditorViewModel
     @StateObject private var editor = MarkdownEditorController()
 
@@ -63,13 +64,15 @@ struct PostEditorView: View {
                         isActive: editor.isFocused,
                         onImageAction: { showImageSourceDialog = true },
                         onDismissed: {
-                            withAnimation(.easeOut(duration: 0.18)) {
+                            moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
                                 showMarkdownToolbar = false
                             }
                         }
                     )
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                 }
             }
+            .moteAnimation(MoteMotion.quick, value: showMarkdownToolbar, reduceMotion: reduceMotion)
             .onChange(of: editor.isFocused) { _, focused in
                 if focused {
                     showMarkdownToolbar = true
@@ -112,8 +115,9 @@ struct PostEditorView: View {
                             .padding(.vertical, 6)
                             .background(Theme.raisedFill, in: Capsule())
                             .fixedSize()
+                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.96, pressedOpacity: 0.8))
 
                     Button {
                         save()
@@ -123,8 +127,10 @@ struct PostEditorView: View {
                                 ProgressView()
                                     .controlSize(.small)
                                     .tint(AppTheme.onAccent)
+                                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                             } else {
                                 Text(LocalizedStringKey(model.saveButtonKey))
+                                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                             }
                         }
                         .font(.subheadline.weight(.semibold))
@@ -133,8 +139,9 @@ struct PostEditorView: View {
                         .padding(.vertical, 7)
                         .background(AppTheme.accent, in: Capsule())
                         .fixedSize()
+                        .moteAnimation(MoteMotion.quick, value: model.isSaving, reduceMotion: reduceMotion)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.96, pressedOpacity: 0.8))
                     .disabled(model.isSaving || model.isLoading || model.isUploading)
                 }
             }
@@ -286,7 +293,7 @@ struct PostEditorView: View {
                         active: model.allowComments
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.95, pressedOpacity: 0.85))
 
                 Button {
                     model.pinned.toggle()
@@ -298,7 +305,7 @@ struct PostEditorView: View {
                         active: model.pinned
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.95, pressedOpacity: 0.85))
 
                 Button {
                     showMoreSettings = true
@@ -325,8 +332,9 @@ struct PostEditorView: View {
                     Label("revisions.title", systemImage: "clock.arrow.circlepath")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.accent)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.65))
             }
 
             DisclosureGroup(isExpanded: $showMoreSettings) {
@@ -422,8 +430,10 @@ struct PostEditorView: View {
                             } label: {
                                 Image(systemName: "xmark")
                                     .font(.system(size: 8, weight: .bold))
+                                    .frame(width: 20, height: 20)
+                                    .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MotePressableButtonStyle(pressedScale: 0.8, pressedOpacity: 0.6))
                         }
                         .font(.caption.weight(.medium))
                         .foregroundStyle(AppTheme.accent)
@@ -460,7 +470,7 @@ struct PostEditorView: View {
                     .frame(width: 58, height: 58)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.96, pressedOpacity: 0.88))
             } else {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Theme.raisedFill)
@@ -505,8 +515,10 @@ struct PostEditorView: View {
                     Image(systemName: "trash")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AppTheme.textSecondary)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.9, pressedOpacity: 0.6))
             }
         }
     }
@@ -515,7 +527,7 @@ struct PostEditorView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("editor.field.body")
-                    .font(.system(.headline, design: .rounded))
+                    .font(.system(.headline))
                 Spacer()
                 if model.isEncryptedLocked {
                     Label("editor.body.locked", systemImage: "lock.fill")
@@ -580,6 +592,8 @@ struct PostEditorView: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 7)
         .background(active ? AppTheme.accentSoft : Theme.raisedFill, in: Capsule())
+        .contentShape(Capsule())
+        .animation(reduceMotion ? nil : MoteMotion.quick, value: active)
     }
 
     private func importCover(_ item: PhotosPickerItem) async {

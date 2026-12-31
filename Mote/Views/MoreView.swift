@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MoreView: View {
     @EnvironmentObject private var session: SiteSessionStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showRebind = false
     @State private var showUnbindConfirmation = false
@@ -26,6 +27,7 @@ struct MoreView: View {
 
                     if let notice = session.notice {
                         noticeBanner(notice)
+                            .moteTransition(.move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion)
                     }
 
                     VStack(alignment: .leading, spacing: 16) {
@@ -40,6 +42,7 @@ struct MoreView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 92)
                 .frame(maxWidth: .infinity)
+                .moteAnimation(MoteMotion.standard, value: session.notice, reduceMotion: reduceMotion)
             }
             .background(Theme.groupedBackground)
             .scrollBounceBehavior(.basedOnSize)
@@ -124,7 +127,7 @@ struct MoreView: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(session.siteTitle)
-                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .font(.system(.title3, weight: .bold))
                         .lineLimit(1)
                     Text(session.domain)
                         .font(.footnote)
@@ -232,7 +235,7 @@ struct MoreView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.985, pressedOpacity: 0.75))
     }
 
     private var appInfoEntry: some View {
@@ -263,7 +266,7 @@ struct MoreView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.985, pressedOpacity: 0.75))
         .moteCard()
     }
 
@@ -275,7 +278,7 @@ struct MoreView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("more.unbindCardTitle")
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .font(.system(.subheadline, weight: .semibold))
                 Text("more.unbindCardBody")
                     .font(.footnote)
                     .foregroundStyle(AppTheme.textSecondary)
@@ -284,6 +287,7 @@ struct MoreView: View {
                     showUnbindConfirmation = true
                 }
                 .font(.footnote.weight(.semibold))
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.65))
                 .padding(.top, 2)
             }
         }

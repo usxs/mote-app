@@ -87,6 +87,7 @@ private struct MarkdownToolbar: View {
     @Binding var showMoreMenu: Bool
     var expansion: CGFloat = 1
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var feedback = 0
 
     var body: some View {
@@ -133,7 +134,7 @@ private struct MarkdownToolbar: View {
             .accessibilityLabel(Text("editor.toolbar.more"))
             .offset(x: centerShift(8))
         }
-        .buttonStyle(MarkdownToolbarButtonStyle())
+        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.92, pressedOpacity: 1))
         .sensoryFeedback(.impact(weight: .light), trigger: feedback)
     }
 
@@ -142,7 +143,7 @@ private struct MarkdownToolbar: View {
             perform(action)
         } label: {
             Text(label)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .font(.system(size: 12, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .contentShape(Rectangle())
         }
@@ -164,7 +165,7 @@ private struct MarkdownToolbar: View {
     private func perform(_ action: @escaping () -> Void) {
         feedback += 1
         if showMoreMenu {
-            withAnimation(.easeOut(duration: 0.1)) {
+            moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
                 showMoreMenu = false
             }
         }
@@ -174,14 +175,6 @@ private struct MarkdownToolbar: View {
 
     private func centerShift(_ index: Int) -> CGFloat {
         (1 - min(max(expansion, 0), 1)) * CGFloat(4 - index) * 4.0
-    }
-}
-
-private struct MarkdownToolbarButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.68), value: configuration.isPressed)
     }
 }
 
@@ -256,6 +249,7 @@ struct MarkdownKeyboardToolbar: View {
     let onDismissed: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expansion: CGFloat = 0
     @State private var contentOpacity: Double = 0
     @State private var showMoreMenu = false
@@ -286,7 +280,7 @@ struct MarkdownKeyboardToolbar: View {
 
                 if showMoreMenu {
                     MarkdownMoreMenu(controller: controller) {
-                        withAnimation(.easeOut(duration: 0.12)) {
+                        moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
                             showMoreMenu = false
                         }
                     }
@@ -340,7 +334,6 @@ struct MarkdownKeyboardToolbar: View {
                     }
             }
             .frame(width: width, height: 44)
-            .shadow(color: .black.opacity(0.18), radius: 18, y: 6)
         } else {
             Capsule()
                 .fill(.ultraThinMaterial)
@@ -348,7 +341,6 @@ struct MarkdownKeyboardToolbar: View {
                 .overlay {
                     glassEdge
                 }
-                .shadow(color: .black.opacity(0.14), radius: 16, y: 5)
         }
     }
 
@@ -387,10 +379,10 @@ struct MarkdownKeyboardToolbar: View {
             try? await Task.sleep(for: .milliseconds(10))
             guard token == generation else { return }
 
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+            moteAnimate(MoteMotion.spring, reduceMotion: reduceMotion) {
                 expansion = 1
             }
-            withAnimation(.easeOut(duration: 0.18).delay(0.08)) {
+            moteAnimate(MoteMotion.quick.delay(0.08), reduceMotion: reduceMotion) {
                 contentOpacity = 1
             }
         }
@@ -402,14 +394,14 @@ struct MarkdownKeyboardToolbar: View {
         animationTask?.cancel()
 
         if showMoreMenu {
-            withAnimation(.easeOut(duration: 0.1)) {
+            moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
                 showMoreMenu = false
             }
         }
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) {
+        moteAnimate(MoteMotion.standard, reduceMotion: reduceMotion) {
             expansion = 0
         }
-        withAnimation(.easeOut(duration: 0.08)) {
+        moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
             contentOpacity = 0
         }
 
@@ -467,7 +459,6 @@ private struct MarkdownMoreMenu: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.42), lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.16), radius: 16, y: 8)
         .background(MenuFrameReader().allowsHitTesting(false))
         .sensoryFeedback(.impact(weight: .light), trigger: feedback)
         .onDisappear {
@@ -501,7 +492,7 @@ private struct MarkdownMoreMenu: View {
             .frame(height: 38)
             .contentShape(Rectangle())
         }
-        .buttonStyle(MarkdownToolbarButtonStyle())
+        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.92, pressedOpacity: 1))
     }
 }
 

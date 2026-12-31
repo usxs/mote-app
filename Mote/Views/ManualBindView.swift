@@ -63,7 +63,7 @@ struct ManualBindView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("bind.manual.heading")
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(.system(.title3, weight: .bold))
                 Text("bind.manual.description")
                     .font(.footnote)
                     .foregroundStyle(AppTheme.textSecondary)
@@ -76,7 +76,7 @@ struct ManualBindView: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 7) {
                 Text("bind.manual.urlLabel")
-                    .font(.system(.footnote, design: .rounded, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(AppTheme.textSecondary)
                 TextField("bind.manual.urlPlaceholder", text: $viewModel.manualURL)
                     .textInputAutocapitalization(.never)
@@ -96,7 +96,7 @@ struct ManualBindView: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 Text("bind.manual.keyLabel")
-                    .font(.system(.footnote, design: .rounded, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(AppTheme.textSecondary)
 
                 HStack(spacing: 8) {
@@ -121,8 +121,10 @@ struct ManualBindView: View {
                         Image(systemName: isKeyVisible ? "eye.slash" : "eye")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(AppTheme.textSecondary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.85, pressedOpacity: 0.6))
                     .accessibilityLabel(
                         Text(
                             isKeyVisible

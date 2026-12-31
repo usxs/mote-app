@@ -10,6 +10,7 @@ enum AppTab: Hashable {
 
 struct MainTabView: View {
     @EnvironmentObject private var session: SiteSessionStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedTab: AppTab
     @State private var pendingLinkCount = 0
     @ObservedObject var dashboard: DashboardViewModel
@@ -43,7 +44,7 @@ struct MainTabView: View {
                         }
                     }
                 }
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .moteTransition(.move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion)
             }
 
             TabView(selection: $selectedTab) {
@@ -81,9 +82,10 @@ struct MainTabView: View {
             .tint(AppTheme.accent)
             .toolbarBackground(AppTheme.background, for: .tabBar)
             .toolbarBackground(.visible, for: .tabBar)
+            .sensoryFeedback(.selection, trigger: selectedTab)
         }
         .background(AppTheme.background)
-        .animation(.easeInOut(duration: 0.2), value: session.isOffline)
+        .moteAnimation(MoteMotion.standard, value: session.isOffline, reduceMotion: reduceMotion)
         .task {
             await dashboard.loadIfNeeded(using: session.apiClient)
             await refreshPendingLinks()
@@ -127,7 +129,7 @@ private struct OfflineBanner: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("offline.title")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(AppTheme.textPrimary)
                 Text(message)
                     .font(.system(size: 11))
@@ -143,10 +145,10 @@ private struct OfflineBanner: View {
                         .controlSize(.mini)
                 } else {
                     Text("offline.retry")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MotePressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.64))
             .foregroundStyle(AppTheme.accent)
             .disabled(isRetrying)
             .accessibilityIdentifier("offline.retry")

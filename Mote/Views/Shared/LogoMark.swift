@@ -15,9 +15,8 @@ struct LogoMark: View {
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Color.black.opacity(0.08), lineWidth: max(0.5, size * 0.01))
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: max(0.5, size * 0.01))
             }
-            .shadow(color: Color.black.opacity(0.08), radius: size * 0.08, y: size * 0.025)
             .accessibilityHidden(true)
     }
 }

@@ -4,6 +4,7 @@ import UIKit
 struct AppRootView: View {
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var dashboard = DashboardViewModel()
 
     @State private var launchPhase: LaunchPhase = .loading
@@ -20,20 +21,20 @@ struct AppRootView: View {
         ZStack {
             if launchPhase == .loading {
                 LaunchLoadingView()
-                    .transition(.opacity)
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
             } else if launchPhase == .failed {
                 LaunchErrorView(
                     message: launchError ?? String(localized: "launch.errorFallback")
                 ) {
                     launchAttempt += 1
                 }
-                .transition(.opacity)
+                .moteTransition(.opacity, reduceMotion: reduceMotion)
             } else {
                 rootContent
-                    .transition(.opacity)
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
             }
         }
-        .animation(.easeInOut(duration: 0.34), value: launchPhase)
+        .moteAnimation(MoteMotion.standard, value: launchPhase, reduceMotion: reduceMotion)
         .background(KeyboardDismissOnTapInstaller())
         .overlay {
             // Keep the app switcher/launch snapshot on the same warm canvas as
@@ -85,7 +86,7 @@ struct AppRootView: View {
     }
 
     private func beginDashboardLoad() {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
             launchPhase = .loading
         }
         launchAttempt += 1
@@ -95,7 +96,7 @@ struct AppRootView: View {
     private func prepareLaunch() async {
         let attempt = launchAttempt
         launchError = nil
-        withAnimation(.easeInOut(duration: 0.2)) {
+        moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
             launchPhase = .loading
         }
 
@@ -116,12 +117,12 @@ struct AppRootView: View {
             session.enterOffline(message: String(localized: "offline.timeout"))
             if session.site != nil || session.phase == .unbound {
                 launchError = nil
-                withAnimation(.easeInOut(duration: 0.28)) {
+                moteAnimate(MoteMotion.standard, reduceMotion: reduceMotion) {
                     launchPhase = .ready
                 }
             } else {
                 launchError = String(localized: "launch.timeout")
-                withAnimation(.easeInOut(duration: 0.28)) {
+                moteAnimate(MoteMotion.standard, reduceMotion: reduceMotion) {
                     launchPhase = .failed
                 }
             }
@@ -136,7 +137,7 @@ struct AppRootView: View {
 
         switch session.phase {
         case .unbound:
-            withAnimation(.easeInOut(duration: 0.28)) {
+            moteAnimate(MoteMotion.standard, reduceMotion: reduceMotion) {
                 launchPhase = .ready
             }
         case .failed(let message):
@@ -146,14 +147,14 @@ struct AppRootView: View {
                 // the shell with the offline banner instead of a dead end.
                 await timeoutTask.value
             } else {
-                withAnimation(.easeInOut(duration: 0.28)) {
+                moteAnimate(MoteMotion.standard, reduceMotion: reduceMotion) {
                     launchPhase = .failed
                 }
             }
         case .bound:
             guard let client = session.apiClient else {
                 launchError = String(localized: "error.noSite")
-                withAnimation(.easeInOut(duration: 0.28)) {
+                moteAnimate(MoteMotion.standard, reduceMotion: reduceMotion) {
                     launchPhase = .failed
                 }
                 return
@@ -164,7 +165,7 @@ struct AppRootView: View {
 
             if dashboard.hasLoaded {
                 timeoutTask.cancel()
-                withAnimation(.easeInOut(duration: 0.38)) {
+                moteAnimate(MoteMotion.standard, reduceMotion: reduceMotion) {
                     launchPhase = .ready
                 }
             } else {
@@ -194,7 +195,7 @@ private struct LaunchLoadingView: View {
 
                 VStack(spacing: 7) {
                     Text("launch.loading")
-                        .font(.system(.headline, design: .rounded, weight: .semibold))
+                        .font(.system(.headline, weight: .semibold))
                         .foregroundStyle(LaunchPalette.primary)
                     Text("launch.loadingHint")
                         .font(.footnote)
@@ -229,7 +230,7 @@ private struct LaunchErrorView: View {
 
                 VStack(spacing: 7) {
                     Text("launch.errorTitle")
-                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .font(.system(.title3, weight: .bold))
                         .foregroundStyle(LaunchPalette.primary)
                     Text(message)
                         .font(.footnote)
@@ -255,20 +256,33 @@ private struct LaunchErrorView: View {
 }
 
 private struct LaunchSpinner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-            let cycle = context.date.timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: 1.05) / 1.05
-            Circle()
-                .trim(from: 0.08, to: 0.34)
-                .stroke(
-                    LaunchPalette.accent,
-                    style: StrokeStyle(lineWidth: 2.4, lineCap: .round)
-                )
-                .rotationEffect(.degrees(cycle * 360))
-                .frame(width: 26, height: 26)
+        Group {
+            if reduceMotion {
+                ring
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                    let cycle = context.date.timeIntervalSinceReferenceDate
+                        .truncatingRemainder(dividingBy: 1.05) / 1.05
+                    ring
+                        .rotationEffect(.degrees(cycle * 360))
+                }
+            }
         }
+        .frame(width: 26, height: 26)
         .accessibilityHidden(true)
+    }
+
+    private var ring: some View {
+        Circle()
+            .trim(from: 0.08, to: 0.34)
+            .stroke(
+                LaunchPalette.accent,
+                style: StrokeStyle(lineWidth: 2.4, lineCap: .round)
+            )
+            .frame(width: 26, height: 26)
     }
 }
 

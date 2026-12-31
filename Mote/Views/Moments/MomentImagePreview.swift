@@ -8,6 +8,7 @@ struct MomentImageRef: Identifiable {
 struct MomentImagePreview: View {
     let path: String
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var scale: CGFloat = 1
     @State private var baseScale: CGFloat = 1
@@ -55,7 +56,9 @@ struct MomentImagePreview: View {
                             .foregroundStyle(.white)
                             .frame(width: 40, height: 40)
                             .background(.black.opacity(0.42), in: Circle())
+                            .contentShape(Circle())
                     }
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.9, pressedOpacity: 0.7))
                     .accessibilityLabel(Text("common.close"))
                 }
                 Spacer()
@@ -73,7 +76,7 @@ struct MomentImagePreview: View {
             .onEnded { _ in
                 baseScale = scale
                 if scale <= 1.02 {
-                    withAnimation(.easeOut(duration: 0.2)) {
+                    moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
                         scale = 1
                         baseScale = 1
                         offset = .zero
@@ -104,7 +107,7 @@ struct MomentImagePreview: View {
                 } else if value.translation.height > 120 || value.predictedEndTranslation.height > 240 {
                     dismiss()
                 } else {
-                    withAnimation(.easeOut(duration: 0.2)) {
+                    moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
                         dismissOffset = 0
                     }
                 }
@@ -112,7 +115,7 @@ struct MomentImagePreview: View {
     }
 
     private func toggleZoom() {
-        withAnimation(.easeOut(duration: 0.2)) {
+        moteAnimate(MoteMotion.quick, reduceMotion: reduceMotion) {
             if scale > 1.02 {
                 scale = 1
                 baseScale = 1

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MomentsView: View {
     @EnvironmentObject private var session: SiteSessionStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = MomentsViewModel()
     @State private var preview: MomentImageRef?
     @State private var editingMoment: Moment?
@@ -23,35 +24,44 @@ struct MomentsView: View {
                         }
                     }
 
-                    if model.isLoading && model.moments.isEmpty {
-                        AdminLoadingCard()
-                    } else if model.filteredMoments.isEmpty {
-                        AdminEmptyCard(
-                            icon: "bolt.horizontal.circle",
-                            title: hasActiveFilter ? "moments.noMatches" : "moments.empty",
-                            message: hasActiveFilter ? "moments.noMatchesHint" : "moments.emptyHint"
-                        )
-                    } else {
-                        LazyVStack(spacing: 12) {
-                            ForEach(model.filteredMoments) { moment in
-                                MomentCard(
-                                    moment: moment,
-                                    onPreview: { path in
-                                        preview = MomentImageRef(path: path)
-                                    },
-                                    onEdit: {
-                                        editingMoment = moment
-                                    },
-                                    onDelete: {
-                                        pendingDelete = moment
-                                    },
-                                    onComments: {
-                                        commentsMoment = moment
-                                    }
-                                )
+                    Group {
+                        if model.isLoading && model.moments.isEmpty {
+                            AdminLoadingCard()
+                                .moteTransition(.opacity, reduceMotion: reduceMotion)
+                        } else if model.filteredMoments.isEmpty {
+                            AdminEmptyCard(
+                                icon: "bolt.horizontal.circle",
+                                title: hasActiveFilter ? "moments.noMatches" : "moments.empty",
+                                message: hasActiveFilter ? "moments.noMatchesHint" : "moments.emptyHint"
+                            )
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                        } else {
+                            LazyVStack(spacing: 12) {
+                                ForEach(model.filteredMoments) { moment in
+                                    MomentCard(
+                                        moment: moment,
+                                        onPreview: { path in
+                                            preview = MomentImageRef(path: path)
+                                        },
+                                        onEdit: {
+                                            editingMoment = moment
+                                        },
+                                        onDelete: {
+                                            pendingDelete = moment
+                                        },
+                                        onComments: {
+                                            commentsMoment = moment
+                                        }
+                                    )
+                                }
                             }
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
                         }
                     }
+                    .moteAnimation(MoteMotion.standard, value: model.isLoading, reduceMotion: reduceMotion)
+                    .moteAnimation(MoteMotion.standard, value: model.filteredMoments.isEmpty, reduceMotion: reduceMotion)
+                    .moteAnimation(MoteMotion.standard, value: model.filteredMoments.count, reduceMotion: reduceMotion)
+                    .moteAnimation(MoteMotion.quick, value: model.filter, reduceMotion: reduceMotion)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -71,6 +81,7 @@ struct MomentsView: View {
                         Image(systemName: "plus")
                             .font(.system(size: 16, weight: .semibold))
                     }
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.9, pressedOpacity: 0.6))
                     .accessibilityLabel(Text("moments.new"))
                 }
             }
@@ -131,9 +142,11 @@ struct MomentsView: View {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(AppTheme.textSecondary.opacity(0.68))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.88, pressedOpacity: 0.6))
+                .moteTransition(.opacity.combined(with: .scale(scale: 0.8)), reduceMotion: reduceMotion)
             }
         }
+        .moteAnimation(MoteMotion.quick, value: model.query.isEmpty, reduceMotion: reduceMotion)
         .font(.subheadline)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -161,7 +174,7 @@ struct MomentsView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(model.filter.title)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold))
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .bold))
             }
@@ -223,7 +236,7 @@ private struct MomentCard: View {
 
             if let content = moment.content, !content.isEmpty {
                 Text(content)
-                    .font(.system(.subheadline, design: .rounded))
+                    .font(.system(.subheadline))
                     .foregroundStyle(AppTheme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -247,7 +260,7 @@ private struct MomentCard: View {
                     }
                     .foregroundStyle(AppTheme.textSecondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.9, pressedOpacity: 0.6))
                 .accessibilityLabel(Text("moments.comments \(moment.commentCount)"))
                 Spacer(minLength: 0)
             }
@@ -271,7 +284,7 @@ private struct MomentCard: View {
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.97, pressedOpacity: 0.88))
             }
         }
         .frame(maxWidth: moment.images.count == 1 ? 240 : .infinity, alignment: .leading)
@@ -365,12 +378,12 @@ private struct MomentCommentsSheet: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(String(comment.name.prefix(1)).uppercased())
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Theme.accentDeep)
                     .frame(width: 24, height: 24)
                     .background(Theme.accentSoft, in: Circle())
                 Text(comment.name)
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .font(.system(.subheadline, weight: .semibold))
                 if comment.isOwner {
                     MoteOwnerBadge()
                 }
@@ -381,7 +394,7 @@ private struct MomentCommentsSheet: View {
             }
 
             Text(comment.content)
-                .font(.system(.subheadline, design: .rounded))
+                .font(.system(.subheadline))
                 .foregroundStyle(AppTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -398,7 +411,7 @@ private struct MomentCommentsSheet: View {
                     Label("comments.reply", systemImage: "arrowshape.turn.up.left")
                         .font(.caption)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.65))
                 .foregroundStyle(Theme.accentDeep)
             }
         }
@@ -419,7 +432,7 @@ private struct MomentCommentsSheet: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.85, pressedOpacity: 0.6))
                     .foregroundStyle(AppTheme.textSecondary)
                 }
             }

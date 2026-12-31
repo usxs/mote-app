@@ -4,6 +4,7 @@ import SwiftUI
 struct DashboardView: View {
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: DashboardViewModel
     @Binding var selectedTab: AppTab
 
@@ -28,6 +29,7 @@ struct DashboardView: View {
 
                     if let notice = session.notice {
                         noticeBanner(notice)
+                            .moteTransition(.move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion)
                     }
 
                     heroCard
@@ -47,6 +49,10 @@ struct DashboardView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 92)
                 .frame(maxWidth: .infinity)
+                .moteAnimation(MoteMotion.standard, value: session.notice, reduceMotion: reduceMotion)
+                .moteAnimation(MoteMotion.standard, value: model.stats != nil, reduceMotion: reduceMotion)
+                .moteAnimation(MoteMotion.standard, value: model.insights != nil, reduceMotion: reduceMotion)
+                .moteAnimation(MoteMotion.standard, value: activityCount, reduceMotion: reduceMotion)
             }
             .background(Theme.groupedBackground)
             .scrollBounceBehavior(.basedOnSize)
@@ -100,7 +106,7 @@ struct DashboardView: View {
                         .background(Color.primary.opacity(0.07), in: Capsule())
                         .contentShape(Capsule())
                 }
-                .buttonStyle(RebindPopoverButtonStyle())
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.96, pressedOpacity: 0.9))
 
                 Button {
                     rebindHaptic += 1
@@ -120,7 +126,7 @@ struct DashboardView: View {
                     .background(AppTheme.accent, in: Capsule())
                     .contentShape(Capsule())
                 }
-                .buttonStyle(RebindPopoverButtonStyle())
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.96, pressedOpacity: 0.9))
                 .accessibilityLabel(Text("dashboard.rebindConfirm"))
             }
         }
@@ -130,11 +136,7 @@ struct DashboardView: View {
     }
 
     private var rebindPrimaryLabel: Color {
-        Color(uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 0x18 / 255, green: 0x16 / 255, blue: 0x14 / 255, alpha: 1)
-                : .white
-        })
+        AppTheme.onAccent
     }
 
     private var header: some View {
@@ -173,13 +175,18 @@ struct DashboardView: View {
             Button {
                 Task { await reload() }
             } label: {
-                if session.isRefreshing || model.isLoading {
-                    ProgressView()
-                        .controlSize(.small)
-                        .tint(Theme.accent)
-                } else {
-                    Image(systemName: "arrow.clockwise")
+                ZStack {
+                    if session.isRefreshing || model.isLoading {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(Theme.accent)
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                    }
                 }
+                .moteAnimation(MoteMotion.quick, value: session.isRefreshing || model.isLoading, reduceMotion: reduceMotion)
             }
             .buttonStyle(MoteIconButtonStyle())
             .disabled(session.isRefreshing || model.isLoading)
@@ -211,7 +218,7 @@ struct DashboardView: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("dashboard.hello")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                     Text(session.siteTitle)
                         .font(AppTheme.displayFont(size: 28, relativeTo: .title))
@@ -303,16 +310,19 @@ struct DashboardView: View {
                         openMediaLibrary()
                     }
                 }
+                .moteTransition(.opacity, reduceMotion: reduceMotion)
             } else if model.isLoading {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(0..<4, id: \.self) { _ in
                         MetricPlaceholder()
                     }
                 }
+                .moteTransition(.opacity, reduceMotion: reduceMotion)
             } else {
                 AdminErrorCard(message: String(localized: "dashboard.metricsUnavailable")) {
                     Task { await reload() }
                 }
+                .moteTransition(.opacity, reduceMotion: reduceMotion)
             }
         }
     }
@@ -326,6 +336,7 @@ struct DashboardView: View {
                 }
                 insightDetailCard(insights)
             }
+            .moteTransition(.opacity, reduceMotion: reduceMotion)
         }
     }
 
@@ -335,7 +346,7 @@ struct DashboardView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("dashboard.trend")
-                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .font(.system(.headline, weight: .bold))
                     Text("dashboard.trendSubtitle")
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
@@ -350,7 +361,7 @@ struct DashboardView: View {
                     x: .value("Month", item.month),
                     y: .value("Posts", item.count)
                 )
-                .foregroundStyle(Theme.accent.gradient)
+                .foregroundStyle(Theme.accent)
                 .cornerRadius(4)
             }
             .chartLegend(.hidden)
@@ -382,7 +393,7 @@ struct DashboardView: View {
     private func insightDetailCard(_ insights: Insights) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("dashboard.insights")
-                .font(.system(.headline, design: .rounded, weight: .bold))
+                .font(.system(.headline, weight: .bold))
 
             HStack(spacing: 10) {
                 InsightStat(
@@ -401,12 +412,12 @@ struct DashboardView: View {
                 Divider()
                     .overlay(Theme.separator.opacity(0.5))
                 Text("dashboard.topPosts")
-                    .font(.system(.footnote, design: .rounded, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(AppTheme.textSecondary)
                 ForEach(Array(insights.topPosts.prefix(3).enumerated()), id: \.element.id) { index, post in
                     HStack(spacing: 8) {
                         Text("\(index + 1)")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(Theme.accent)
                             .frame(width: 18)
                         Text(post.title)
@@ -424,7 +435,7 @@ struct DashboardView: View {
                 Divider()
                     .overlay(Theme.separator.opacity(0.5))
                 Text("dashboard.categoriesTags")
-                    .font(.system(.footnote, design: .rounded, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(AppTheme.textSecondary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 6)], alignment: .leading, spacing: 6) {
                     ForEach(Array(insights.categories.prefix(4))) { item in
@@ -443,7 +454,7 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("dashboard.recentActivity")
-                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .font(.system(.headline, weight: .bold))
                 Spacer()
                 Image(systemName: "clock.arrow.circlepath")
                     .foregroundStyle(Theme.accent)
@@ -464,7 +475,7 @@ struct DashboardView: View {
                         } label: {
                             ActivityRow(item: item)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MotePressableButtonStyle())
 
                         if index < items.count - 1 {
                             Divider()
@@ -476,6 +487,10 @@ struct DashboardView: View {
             }
         }
         .moteCard()
+    }
+
+    private var activityCount: Int {
+        model.recentPosts.count + model.recentMoments.count + model.pendingComments.count
     }
 
     private var lastSyncText: String {
@@ -563,7 +578,7 @@ struct DashboardView: View {
             Spacer(minLength: 12)
 
             Text(value)
-                .font(.system(.footnote, design: .rounded, weight: .semibold))
+                .font(.system(.footnote, weight: .semibold))
                 .multilineTextAlignment(.trailing)
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
@@ -635,10 +650,10 @@ private struct MetricCard: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(value)
-                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .font(.system(.title2, weight: .bold))
                         .lineLimit(1)
                     Text(label)
-                        .font(.system(.caption, design: .rounded, weight: .semibold))
+                        .font(.system(.caption, weight: .semibold))
                         .foregroundStyle(AppTheme.textSecondary)
                     Text(detail)
                         .font(.caption2)
@@ -649,26 +664,36 @@ private struct MetricCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .moteCard(padding: 15)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MotePressableButtonStyle())
     }
 }
 
 private struct MetricPlaceholder: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            RoundedRectangle(cornerRadius: 9)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(Theme.raisedFill)
                 .frame(width: 30, height: 30)
-            RoundedRectangle(cornerRadius: 5)
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(Theme.raisedFill)
                 .frame(width: 54, height: 20)
-            RoundedRectangle(cornerRadius: 4)
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .fill(Theme.raisedFill)
                 .frame(width: 76, height: 10)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .moteCard(padding: 15)
         .redacted(reason: .placeholder)
+        .opacity(pulse ? 0.55 : 1)
+        .onAppear {
+            guard !reduceMotion, !pulse else { return }
+            withAnimation(MoteMotion.pulse) {
+                pulse = true
+            }
+        }
     }
 }
 
@@ -687,7 +712,7 @@ private struct InsightStat: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(value)
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .font(.system(.subheadline, weight: .bold))
                     .lineLimit(1)
                 Text(label)
                     .font(.caption2)
@@ -712,10 +737,10 @@ private struct CountChip: View {
             Text(name)
                 .lineLimit(1)
             Text("\(count.formatted())")
-                .font(.system(size: 9, weight: .bold, design: .rounded))
+                .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(tint)
         }
-        .font(.system(size: 10, weight: .medium, design: .rounded))
+        .font(.system(size: 10, weight: .medium))
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .background(tint.opacity(0.09), in: Capsule())
@@ -745,7 +770,7 @@ private struct ActivityRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
-                    .font(.system(.footnote, design: .rounded, weight: .semibold))
+                    .font(.system(.footnote, weight: .semibold))
                     .lineLimit(1)
                 Text(item.subtitle)
                     .font(.caption2)
@@ -764,10 +789,3 @@ private struct ActivityRow: View {
     }
 }
 
-private struct RebindPopoverButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
-    }
-}

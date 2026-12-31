@@ -11,6 +11,7 @@ struct RevisionsView: View {
 
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var revisions: [ContentRevision] = []
     @State private var isLoading = true
@@ -27,16 +28,19 @@ struct RevisionsView: View {
                             Task { await load() }
                         }
                     }
-                    if isLoading && revisions.isEmpty {
-                        AdminLoadingCard()
-                    } else if revisions.isEmpty {
-                        AdminEmptyCard(
-                            icon: "clock.arrow.circlepath",
-                            title: "revisions.empty",
-                            message: "revisions.emptyHint"
-                        )
-                    } else {
-                        VStack(spacing: 0) {
+                    Group {
+                        if isLoading && revisions.isEmpty {
+                            AdminLoadingCard()
+                                .moteTransition(.opacity, reduceMotion: reduceMotion)
+                        } else if revisions.isEmpty {
+                            AdminEmptyCard(
+                                icon: "clock.arrow.circlepath",
+                                title: "revisions.empty",
+                                message: "revisions.emptyHint"
+                            )
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                        } else {
+                            VStack(spacing: 0) {
                             ForEach(Array(revisions.enumerated()), id: \.element.id) { index, revision in
                                 Button {
                                     selected = revision
@@ -47,7 +51,7 @@ struct RevisionsView: View {
                                             .foregroundStyle(Theme.accent)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(revision.title.isEmpty ? String(localized: "revisions.untitled") : revision.title)
-                                                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                                                .font(.system(.subheadline, weight: .semibold))
                                                 .foregroundStyle(AppTheme.textPrimary)
                                                 .lineLimit(1)
                                             Text(revision.createdAt.adminDateText(time: true))
@@ -63,15 +67,19 @@ struct RevisionsView: View {
                                     .padding(.vertical, 11)
                                     .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.99, pressedOpacity: 0.75))
                                 if index < revisions.count - 1 {
                                     Divider().overlay(Theme.separator.opacity(0.65)).padding(.leading, 12)
                                 }
                             }
                         }
-                        .moteCard(padding: 4)
-                        .padding(.horizontal, 16)
+                            .moteCard(padding: 4)
+                            .padding(.horizontal, 16)
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                        }
                     }
+                    .moteAnimation(MoteMotion.standard, value: isLoading, reduceMotion: reduceMotion)
+                    .moteAnimation(MoteMotion.standard, value: revisions.isEmpty, reduceMotion: reduceMotion)
                 }
                 .padding(.top, 10)
                 .padding(.bottom, 30)
@@ -138,7 +146,7 @@ private struct RevisionDetailSheet: View {
                     } else if let detail {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(detail.title.isEmpty ? String(localized: "revisions.untitled") : detail.title)
-                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .font(.system(.title3, weight: .bold))
                             HStack(spacing: 6) {
                                 if let status = detail.data.status {
                                     MoteStatusPill(

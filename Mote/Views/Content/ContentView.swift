@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var session: SiteSessionStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = ContentViewModel()
     @State private var editorRoute: ContentEditorRoute?
     @State private var showRecycle = false
@@ -20,22 +21,31 @@ struct ContentView: View {
                         }
                     }
 
-                    if model.isLoading && model.posts.isEmpty {
-                        AdminLoadingCard()
-                    } else if model.posts.isEmpty {
-                        AdminEmptyCard(
-                            icon: "doc.text.magnifyingglass",
-                            title: model.hasActiveFilters ? "content.noMatches" : "content.empty",
-                            message: model.hasActiveFilters ? "content.noMatchesHint" : "content.emptyHint"
-                        )
-                    } else {
-                        postList
-                        if model.canLoadMore {
-                            AdminLoadMoreButton(isLoading: model.isLoadingMore) {
-                                Task { await model.loadMore(using: session.apiClient) }
+                    Group {
+                        if model.isLoading && model.posts.isEmpty {
+                            AdminLoadingCard()
+                                .moteTransition(.opacity, reduceMotion: reduceMotion)
+                        } else if model.posts.isEmpty {
+                            AdminEmptyCard(
+                                icon: "doc.text.magnifyingglass",
+                                title: model.hasActiveFilters ? "content.noMatches" : "content.empty",
+                                message: model.hasActiveFilters ? "content.noMatchesHint" : "content.emptyHint"
+                            )
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                        } else {
+                            postList
+                                .moteTransition(.opacity, reduceMotion: reduceMotion)
+                            if model.canLoadMore {
+                                AdminLoadMoreButton(isLoading: model.isLoadingMore) {
+                                    Task { await model.loadMore(using: session.apiClient) }
+                                }
+                                .moteTransition(.opacity, reduceMotion: reduceMotion)
                             }
                         }
                     }
+                    .moteAnimation(MoteMotion.standard, value: model.isLoading, reduceMotion: reduceMotion)
+                    .moteAnimation(MoteMotion.standard, value: model.posts.isEmpty, reduceMotion: reduceMotion)
+                    .moteAnimation(MoteMotion.standard, value: model.hasActiveFilters, reduceMotion: reduceMotion)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -52,6 +62,7 @@ struct ContentView: View {
                     } label: {
                         Image(systemName: "trash")
                     }
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.9, pressedOpacity: 0.6))
                     .accessibilityLabel(Text("recycle.title"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -60,6 +71,7 @@ struct ContentView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.9, pressedOpacity: 0.6))
                     .accessibilityLabel(Text("content.newPost"))
                 }
             }
@@ -104,9 +116,11 @@ struct ContentView: View {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(AppTheme.textSecondary.opacity(0.68))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.88, pressedOpacity: 0.6))
+                .moteTransition(.opacity.combined(with: .scale(scale: 0.8)), reduceMotion: reduceMotion)
             }
         }
+        .moteAnimation(MoteMotion.quick, value: model.query.isEmpty, reduceMotion: reduceMotion)
         .font(.subheadline)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -185,12 +199,14 @@ struct ContentView: View {
                 }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.65))
+                .moteTransition(.opacity, reduceMotion: reduceMotion)
             }
 
             Spacer(minLength: 0)
         }
         .menuOrder(.fixed)
+        .moteAnimation(MoteMotion.quick, value: model.hasActiveFilters, reduceMotion: reduceMotion)
     }
 
     private func menuChoice(_ title: String, selected: Bool) -> some View {
@@ -211,11 +227,12 @@ struct ContentView: View {
             Image(systemName: "chevron.down")
                 .font(.system(size: 9, weight: .bold))
         }
-        .font(.system(size: 12, weight: .semibold, design: .rounded))
+        .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(active ? Theme.accentDeep : AppTheme.textSecondary)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(active ? Theme.accentSoft : Theme.raisedFill, in: Capsule())
+        .animation(reduceMotion ? nil : MoteMotion.quick, value: active)
     }
 
     private var postList: some View {
@@ -226,7 +243,7 @@ struct ContentView: View {
                 } label: {
                     ContentPostRow(post: post, categoryName: model.categories.first(where: { $0.id == post.categoryId })?.name)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.99, pressedOpacity: 0.72))
                 if index < model.posts.count - 1 {
                     Divider()
                         .overlay(Theme.separator.opacity(0.65))
@@ -273,7 +290,7 @@ private struct ContentPostRow: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .top, spacing: 8) {
                 Text(post.title)
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)

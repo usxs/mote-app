@@ -88,6 +88,7 @@ struct AdminErrorCard: View {
                 Button("common.retry", action: retry)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)
+                    .buttonStyle(MotePressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.68))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -110,7 +111,7 @@ struct AdminEmptyCard: View {
                 .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
 
             Text(title)
-                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                .font(.system(.subheadline, weight: .semibold))
             Text(message)
                 .font(.footnote)
                 .foregroundStyle(AppTheme.textSecondary)
@@ -127,22 +128,28 @@ struct AdminFilterPill: View {
     let isSelected: Bool
     let action: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(isSelected ? AppTheme.onAccent : AppTheme.textPrimary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .background(isSelected ? Theme.accent : Theme.raisedFill, in: Capsule())
+                .contentShape(Capsule())
+                .animation(reduceMotion ? nil : MoteMotion.quick, value: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.95, pressedOpacity: 0.85))
     }
 }
 
 struct AdminLoadMoreButton: View {
     let isLoading: Bool
     let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -151,15 +158,18 @@ struct AdminLoadMoreButton: View {
                     ProgressView()
                         .controlSize(.small)
                         .tint(Theme.accent)
+                        .moteTransition(.opacity, reduceMotion: reduceMotion)
                 }
                 Text("common.loadMore")
             }
-            .font(.system(.footnote, design: .rounded, weight: .semibold))
+            .font(.system(.footnote, weight: .semibold))
             .foregroundStyle(Theme.accent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
+            .contentShape(Rectangle())
+            .moteAnimation(MoteMotion.quick, value: isLoading, reduceMotion: reduceMotion)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.99, pressedOpacity: 0.7))
         .disabled(isLoading)
     }
 }

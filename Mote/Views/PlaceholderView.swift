@@ -20,7 +20,7 @@ struct PlaceholderView: View {
 
                     VStack(spacing: 6) {
                         Text(title)
-                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .font(.system(.title2, weight: .bold))
                         Text(message)
                             .font(.subheadline)
                             .foregroundStyle(AppTheme.textSecondary)
@@ -29,7 +29,7 @@ struct PlaceholderView: View {
                     }
 
                     Text("common.preparing")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(AppTheme.textSecondary)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)

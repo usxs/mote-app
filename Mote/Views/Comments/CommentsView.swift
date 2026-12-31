@@ -4,6 +4,7 @@ struct CommentsView: View {
     var embedded: Bool = false
 
     @EnvironmentObject private var session: SiteSessionStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = CommentsViewModel()
     @State private var selectedComment: Comment?
 
@@ -38,23 +39,36 @@ struct CommentsView: View {
                 .padding(.top, 4)
             }
 
-            if model.isLoading && model.comments.isEmpty {
-                AdminLoadingCard()
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                Spacer(minLength: 0)
-            } else if model.comments.isEmpty {
-                AdminEmptyCard(
-                    icon: "text.bubble",
-                    title: "comments.empty",
-                    message: "comments.emptyHint"
-                )
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                Spacer(minLength: 0)
-            } else {
-                commentList
+            Group {
+                if model.isLoading && model.comments.isEmpty {
+                    VStack(spacing: 0) {
+                        AdminLoadingCard()
+                            .padding(.horizontal, 16)
+                            .padding(.top, 4)
+                        Spacer(minLength: 0)
+                    }
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
+                } else if model.comments.isEmpty {
+                    VStack(spacing: 0) {
+                        AdminEmptyCard(
+                            icon: "text.bubble",
+                            title: "comments.empty",
+                            message: "comments.emptyHint"
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.top, 4)
+                        Spacer(minLength: 0)
+                    }
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
+                } else {
+                    commentList
+                        .moteTransition(.opacity, reduceMotion: reduceMotion)
+                }
             }
+            .moteAnimation(MoteMotion.standard, value: model.isLoading, reduceMotion: reduceMotion)
+            .moteAnimation(MoteMotion.standard, value: model.comments.isEmpty, reduceMotion: reduceMotion)
+            .moteAnimation(MoteMotion.quick, value: model.filter, reduceMotion: reduceMotion)
+            .moteAnimation(MoteMotion.quick, value: model.target, reduceMotion: reduceMotion)
         }
         .background(Theme.groupedBackground)
         .navigationTitle(embedded ? "review.title" : "comments.title")
@@ -123,11 +137,16 @@ struct CommentsView: View {
             }
 
             ForEach(model.comments) { comment in
-                CommentRow(comment: comment)
-                    .contentShape(Rectangle())
-                    .onTapGesture { selectedComment = comment }
-                    .opacity(model.mutatingCommentID == comment.id ? 0.55 : 1)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                Button {
+                    selectedComment = comment
+                } label: {
+                    CommentRow(comment: comment)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.985, pressedOpacity: 0.8))
+                .opacity(model.mutatingCommentID == comment.id ? 0.55 : 1)
+                .moteAnimation(MoteMotion.quick, value: model.mutatingCommentID == comment.id, reduceMotion: reduceMotion)
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                     .listRowSeparator(.hidden)
                     .listRowBackground(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -215,7 +234,7 @@ private struct CommentRow: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(comment.name)
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .font(.system(.subheadline, weight: .semibold))
                     .lineLimit(1)
                 if comment.isOwner {
                     MoteOwnerBadge()
@@ -234,7 +253,7 @@ private struct CommentRow: View {
             }
 
             Text(comment.content)
-                .font(.system(.subheadline, design: .rounded))
+                .font(.system(.subheadline))
                 .foregroundStyle(AppTheme.textPrimary)
                 .lineLimit(6)
                 .fixedSize(horizontal: false, vertical: true)
@@ -286,7 +305,7 @@ private struct CommentDetailSheet: View {
                     HStack(alignment: .top, spacing: 10) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(comment.name)
-                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .font(.system(.title3, weight: .bold))
                             if comment.isOwner {
                                 MoteOwnerBadge()
                             }
@@ -331,10 +350,10 @@ private struct CommentDetailSheet: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("comments.detail.content")
-                            .font(.system(.caption, design: .rounded, weight: .semibold))
+                            .font(.system(.caption, weight: .semibold))
                             .foregroundStyle(Theme.accent)
                         Text(comment.content)
-                            .font(.system(.body, design: .rounded))
+                            .font(.system(.body))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -459,13 +478,13 @@ private struct CommentDetailSheet: View {
     ) -> some View {
         Button(role: role, action: action) {
             Label(title, systemImage: icon)
-                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .background(Theme.raisedFill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.98, pressedOpacity: 0.82))
     }
 }

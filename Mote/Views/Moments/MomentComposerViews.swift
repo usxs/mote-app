@@ -19,7 +19,7 @@ struct MomentQuickComposer: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(AppTheme.accent)
                 Text("moment.composer.title")
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .font(.system(.subheadline, weight: .semibold))
                 Spacer(minLength: 0)
                 MoteStatusPill(
                     text: model.status == "published" ? "common.published" : "common.draft",
@@ -29,7 +29,7 @@ struct MomentQuickComposer: View {
 
             TextField("moment.composer.placeholder", text: $model.content, axis: .vertical)
                 .lineLimit(2 ... 6)
-                .font(.system(.subheadline, design: .rounded))
+                .font(.system(.subheadline))
                 .foregroundStyle(AppTheme.textPrimary)
 
             if !model.images.isEmpty {
@@ -152,7 +152,7 @@ struct MomentQuickComposer: View {
                             .frame(width: 68, height: 68)
                             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.96, pressedOpacity: 0.88))
 
                         Button {
                             model.removeImage(at: index)
@@ -163,6 +163,7 @@ struct MomentQuickComposer: View {
                                 .frame(width: 18, height: 18)
                                 .background(.black.opacity(0.56), in: Circle())
                         }
+                        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.85, pressedOpacity: 0.7))
                         .offset(x: 4, y: -4)
                         .accessibilityLabel(Text("common.delete"))
                     }
@@ -209,7 +210,7 @@ struct MomentEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     TextEditor(text: $model.content)
-                        .font(.system(.body, design: .rounded))
+                        .font(.system(.body))
                         .foregroundStyle(AppTheme.textPrimary)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: 180)
@@ -337,7 +338,7 @@ struct MomentEditorView: View {
                             .frame(width: 96, height: 96)
                             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.96, pressedOpacity: 0.88))
 
                         Button {
                             model.removeImage(at: index)
@@ -348,6 +349,7 @@ struct MomentEditorView: View {
                                 .frame(width: 20, height: 20)
                                 .background(.black.opacity(0.56), in: Circle())
                         }
+                        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.85, pressedOpacity: 0.7))
                         .offset(x: 5, y: -5)
                     }
                 }

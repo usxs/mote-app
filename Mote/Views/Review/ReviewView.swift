@@ -15,6 +15,7 @@ private enum ReviewSegment: String, CaseIterable, Identifiable {
 }
 
 struct ReviewView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var segment: ReviewSegment = .comments
 
     var body: some View {
@@ -30,13 +31,20 @@ struct ReviewView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 8)
 
-                switch segment {
-                case .comments:
-                    CommentsView(embedded: true)
-                case .links:
-                    LinksView()
+                ZStack {
+                    switch segment {
+                    case .comments:
+                        CommentsView(embedded: true)
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                    case .links:
+                        LinksView()
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .moteAnimation(MoteMotion.standard, value: segment, reduceMotion: reduceMotion)
             }
+            .sensoryFeedback(.selection, trigger: segment)
             .background(Theme.groupedBackground)
             .navigationTitle("review.title")
             .navigationBarTitleDisplayMode(.inline)

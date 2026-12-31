@@ -1,27 +1,34 @@
 import SwiftUI
 import UIKit
 
-/// The fixed Mote palette: warm paper by day, warm charcoal by night.
-/// Every colour is a dynamic UIColor so UIKit and SwiftUI resolve the same
-/// value when the system appearance changes.
+/// Apple SwiftUI semantic palette. Surfaces and labels follow the system
+/// grouped-background hierarchy; the tint stays Mote vermilion.
 enum AppTheme {
-    static let backgroundUIColor = dynamic(light: 0xFAF6F0, dark: 0x161513)
-    static let surfaceUIColor = dynamic(light: 0xFFFFFF, dark: 0x22201D)
-    static let accentUIColor = dynamic(light: 0x9B3520, dark: 0xEFA078)
-    static let onAccentUIColor = dynamic(light: 0xFAF6F0, dark: 0x181614)
-    static let textPrimaryUIColor = dynamic(light: 0x1F1D1B, dark: 0xF4EFE6)
-    static let textSecondaryUIColor = dynamic(light: 0x7A746C, dark: 0x9C958B)
-    static let dividerUIColor = dynamic(light: 0xEAE2D6, dark: 0x2E2B27)
+    static let backgroundUIColor = dynamic(light: 0xF2F2F7, dark: 0x000000)
+    static let surfaceUIColor = dynamic(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let accentUIColor = dynamic(light: 0xB0472B, dark: 0xFF9F7A)
+    static let onAccentUIColor = dynamic(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let textPrimaryUIColor = dynamic(light: 0x000000, dark: 0xFFFFFF)
+    static let textSecondaryUIColor = dynamicAlpha(
+        light: 0x3C3C43, lightAlpha: 0.60,
+        dark: 0xEBEBF5, darkAlpha: 0.60
+    )
+    static let dividerUIColor = dynamic(light: 0xC6C6C8, dark: 0x38383A)
+    static let warningUIColor = dynamic(light: 0xFF9500, dark: 0xFF9F0A)
+    static let successUIColor = dynamic(light: 0x34C759, dark: 0x30D158)
 
     static let accentSoftUIColor = UIColor { traits in
         let isDark = traits.userInterfaceStyle == .dark
-        let base = color(isDark ? 0xEFA078 : 0x9B3520)
+        let base = color(isDark ? 0xFF9F7A : 0xB0472B)
         return base.withAlphaComponent(isDark ? 0.15 : 0.10)
     }
 
-    /// A quiet fill for icon buttons and filter chips, derived from the
-    /// paper/charcoal surfaces so it never introduces a new hue.
-    static let raisedFillUIColor = dynamic(light: 0xF2ECE3, dark: 0x2B2824)
+    /// Standard `tertiarySystemFill`, used for grouped controls and chips.
+    static let raisedFillUIColor = UIColor { traits in
+        let isDark = traits.userInterfaceStyle == .dark
+        let base = color(isDark ? 0xFFFFFF : 0x767680)
+        return base.withAlphaComponent(isDark ? 0.12 : 0.12)
+    }
 
     static var background: Color { Color(uiColor: backgroundUIColor) }
     static var surface: Color { Color(uiColor: surfaceUIColor) }
@@ -32,6 +39,8 @@ enum AppTheme {
     static var textSecondary: Color { Color(uiColor: textSecondaryUIColor) }
     static var divider: Color { Color(uiColor: dividerUIColor) }
     static var raisedFill: Color { Color(uiColor: raisedFillUIColor) }
+    static var warning: Color { Color(uiColor: warningUIColor) }
+    static var success: Color { Color(uiColor: successUIColor) }
 
 
     static let displayFontName = "SmileySans-Oblique"
@@ -39,11 +48,6 @@ enum AppTheme {
     /// Display headings use the bundled Smiley Sans at its single native weight.
     static func displayFont(size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
         .custom(displayFontName, size: size, relativeTo: style)
-    }
-
-    private static func displayUIFont(size: CGFloat, relativeTo style: UIFont.TextStyle) -> UIFont? {
-        guard let base = UIFont(name: displayFontName, size: size) else { return nil }
-        return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
     }
 
     /// Apply the same palette to UIKit-backed bars used by SwiftUI.
@@ -54,12 +58,6 @@ enum AppTheme {
         navigation.shadowColor = dividerUIColor
         navigation.titleTextAttributes = [.foregroundColor: textPrimaryUIColor]
         navigation.largeTitleTextAttributes = [.foregroundColor: textPrimaryUIColor]
-        if let font = displayUIFont(size: 17, relativeTo: .headline) {
-            navigation.titleTextAttributes[.font] = font
-        }
-        if let font = displayUIFont(size: 34, relativeTo: .largeTitle) {
-            navigation.largeTitleTextAttributes[.font] = font
-        }
         UINavigationBar.appearance().standardAppearance = navigation
         UINavigationBar.appearance().compactAppearance = navigation
         UINavigationBar.appearance().scrollEdgeAppearance = navigation
@@ -90,13 +88,13 @@ enum AppTheme {
     /// CSS injected into the Markdown preview WKWebView. Keeping it here makes
     /// the preview inherit the exact same palette and dark-mode values.
     static func webPreviewCSS(dark: Bool) -> String {
-        let background = dark ? "#161513" : "#FAF6F0"
-        let surface = dark ? "#22201D" : "#FFFFFF"
-        let accent = dark ? "#EFA078" : "#9B3520"
-        let onAccent = dark ? "#181614" : "#FAF6F0"
-        let textPrimary = dark ? "#F4EFE6" : "#1F1D1B"
-        let textSecondary = dark ? "#9C958B" : "#7A746C"
-        let divider = dark ? "#2E2B27" : "#EAE2D6"
+        let background = dark ? "#000000" : "#F2F2F7"
+        let surface = dark ? "#1C1C1E" : "#FFFFFF"
+        let accent = dark ? "#FF9F7A" : "#B0472B"
+        let onAccent = dark ? "#1C1C1E" : "#FFFFFF"
+        let textPrimary = dark ? "#FFFFFF" : "#000000"
+        let textSecondary = dark ? "rgba(235,235,245,0.6)" : "rgba(60,60,67,0.6)"
+        let divider = dark ? "#38383A" : "#C6C6C8"
 
         return """
         \(previewFontFace)
@@ -165,6 +163,17 @@ enum AppTheme {
     private static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
         UIColor { traits in
             color(traits.userInterfaceStyle == .dark ? dark : light)
+        }
+    }
+
+    private static func dynamicAlpha(
+        light: UInt32, lightAlpha: CGFloat,
+        dark: UInt32, darkAlpha: CGFloat
+    ) -> UIColor {
+        UIColor { traits in
+            let isDark = traits.userInterfaceStyle == .dark
+            return color(isDark ? dark : light)
+                .withAlphaComponent(isDark ? darkAlpha : lightAlpha)
         }
     }
 

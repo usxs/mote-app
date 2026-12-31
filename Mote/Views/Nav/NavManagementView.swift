@@ -3,6 +3,7 @@ import SwiftUI
 struct NavManagementView: View {
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = NavViewModel()
 
     @State private var groupEditor: NavGroupEditorTarget?
@@ -27,12 +28,15 @@ struct NavManagementView: View {
                         .padding(.vertical, 11)
                         .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .padding(.horizontal, 16)
+                        .moteTransition(.move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion)
                     }
 
+                    Group {
                     if model.isLoading && model.groups.isEmpty {
                         AdminLoadingCard()
                             .padding(.horizontal, 16)
                             .padding(.top, 8)
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
                     } else if model.groups.isEmpty {
                         ContentUnavailableView {
                             Label("nav.empty", systemImage: "list.bullet.indent")
@@ -58,9 +62,13 @@ struct NavManagementView: View {
                         .buttonStyle(MoteSecondaryButtonStyle(fullWidth: true))
                         .padding(.horizontal, 16)
                     }
+                    }
+                    .moteAnimation(MoteMotion.standard, value: model.isLoading, reduceMotion: reduceMotion)
+                    .moteAnimation(MoteMotion.standard, value: model.groups.isEmpty, reduceMotion: reduceMotion)
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 24)
+                .moteAnimation(MoteMotion.standard, value: model.isMutating, reduceMotion: reduceMotion)
             }
             .background(Theme.groupedBackground)
             .refreshable {
@@ -143,7 +151,7 @@ struct NavManagementView: View {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(group.name)
-                        .font(.system(.headline, design: .rounded, weight: .semibold))
+                        .font(.system(.headline, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
 
                     HStack(spacing: 7) {
@@ -227,8 +235,9 @@ struct NavManagementView: View {
                 Label("nav.item.new", systemImage: "plus")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.accent)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MotePressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.65))
             .padding(.top, 2)
         }
         .moteCard(padding: 14)

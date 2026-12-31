@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AppInfoView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var updateState: UpdateState = .idle
     @State private var latestReleaseURL: URL?
@@ -57,7 +58,7 @@ struct AppInfoView: View {
                 .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
             Text("appInfo.name")
-                .font(.system(.headline, design: .rounded, weight: .semibold))
+                .font(.system(.headline, weight: .semibold))
 
             Spacer(minLength: 8)
 
@@ -88,7 +89,9 @@ struct AppInfoView: View {
                     .foregroundStyle(AppTheme.textSecondary)
                 Spacer(minLength: 8)
                 updateStatus
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
             }
+            .moteAnimation(MoteMotion.quick, value: updateState, reduceMotion: reduceMotion)
 
             if case .available(let tag) = updateState, let latestReleaseURL {
                 Link(destination: latestReleaseURL) {
@@ -105,7 +108,7 @@ struct AppInfoView: View {
                     .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.98, pressedOpacity: 0.8))
             }
         }
         .padding(16)
@@ -139,8 +142,9 @@ struct AppInfoView: View {
                 Text("appInfo.checkFailed")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Theme.accent)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MotePressableButtonStyle(pressedScale: 0.9, pressedOpacity: 0.6))
         }
     }
 
@@ -165,7 +169,7 @@ struct AppInfoView: View {
             .contentShape(Rectangle())
             .padding(16)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.985, pressedOpacity: 0.75))
     }
 
     private func row<Leading: View, Trailing: View>(

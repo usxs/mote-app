@@ -7,6 +7,7 @@ struct MediaLibraryView: View {
 
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = MediaLibraryViewModel()
 
     @State private var selectedPhoto: PhotosPickerItem?
@@ -38,22 +39,30 @@ struct MediaLibraryView: View {
 
                 if model.isUploading {
                     uploadBanner
+                        .moteTransition(.move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion)
                 }
 
-                if model.isLoading && model.items.isEmpty {
-                    AdminLoadingCard()
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
-                } else if model.items.isEmpty {
-                    ContentUnavailableView {
-                        Label("media.empty", systemImage: "photo.on.rectangle")
-                    } description: {
-                        Text("media.empty.description")
+                Group {
+                    if model.isLoading && model.items.isEmpty {
+                        AdminLoadingCard()
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                    } else if model.items.isEmpty {
+                        ContentUnavailableView {
+                            Label("media.empty", systemImage: "photo.on.rectangle")
+                        } description: {
+                            Text("media.empty.description")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 260)
+                        .moteTransition(.opacity, reduceMotion: reduceMotion)
+                    } else {
+                        grid
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 260)
-                } else {
-                    grid
                 }
+                .moteAnimation(MoteMotion.standard, value: model.isLoading, reduceMotion: reduceMotion)
+                .moteAnimation(MoteMotion.standard, value: model.items.isEmpty, reduceMotion: reduceMotion)
 
                 if model.canLoadMore {
                     AdminLoadMoreButton(isLoading: model.isLoadingMore) {
@@ -65,11 +74,14 @@ struct MediaLibraryView: View {
             }
             .padding(.top, 8)
             .padding(.bottom, model.selectionMode ? 84 : 0)
+            .moteAnimation(MoteMotion.standard, value: model.isUploading, reduceMotion: reduceMotion)
+            .moteAnimation(MoteMotion.quick, value: model.selectionMode, reduceMotion: reduceMotion)
         }
         .background(Theme.groupedBackground)
         .safeAreaInset(edge: .bottom) {
             if model.selectionMode {
                 selectionBar
+                    .moteTransition(.move(edge: .bottom).combined(with: .opacity), reduceMotion: reduceMotion)
             }
         }
         .searchable(text: $model.query, prompt: "media.search.prompt")
@@ -180,7 +192,8 @@ struct MediaLibraryView: View {
                         .frame(width: 30, height: 30)
                         .background(Theme.raisedFill, in: Circle())
                 }
-                .buttonStyle(.plain)
+                .contentShape(Circle())
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.9, pressedOpacity: 0.65))
                 .accessibilityLabel("media.groups.manage")
             }
             .padding(.horizontal, 16)
@@ -191,13 +204,15 @@ struct MediaLibraryView: View {
     private func groupPill(title: LocalizedStringKey, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(selected ? Theme.accentDeep : AppTheme.textSecondary)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 7)
                 .background(selected ? Theme.accentSoft : Theme.raisedFill, in: Capsule())
+                .contentShape(Capsule())
+                .animation(reduceMotion ? nil : MoteMotion.quick, value: selected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MotePressableButtonStyle(pressedScale: 0.95, pressedOpacity: 0.85))
     }
 
     private var grid: some View {
@@ -235,8 +250,8 @@ struct MediaLibraryView: View {
                                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 19, weight: .semibold))
                                     .foregroundStyle(isSelected ? Theme.accent : .white)
-                                    .shadow(color: .black.opacity(0.28), radius: 2, y: 1)
                                     .padding(6)
+                                    .moteTransition(.scale(scale: 0.6).combined(with: .opacity), reduceMotion: reduceMotion)
                             }
                         }
                         .overlay(alignment: .bottomLeading) {
@@ -246,10 +261,13 @@ struct MediaLibraryView: View {
                                     .padding(6)
                                     .background(.ultraThinMaterial, in: Circle())
                                     .padding(6)
+                                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                             }
                         }
+                        .moteAnimation(MoteMotion.quick, value: isSelected, reduceMotion: reduceMotion)
+                        .moteAnimation(MoteMotion.quick, value: model.selectionMode, reduceMotion: reduceMotion)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.97, pressedOpacity: 0.9))
             }
         }
         .padding(.horizontal, 16)
@@ -262,8 +280,9 @@ struct MediaLibraryView: View {
             } label: {
                 Text(model.selectedIDs.count == model.items.count ? "common.clear" : "common.selectAll")
                     .font(.footnote.weight(.semibold))
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MotePressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.65))
             .foregroundStyle(Theme.accentDeep)
 
             Text("media.selectedCount \(model.selectedIDs.count)")
@@ -388,7 +407,7 @@ private struct MediaDetailSheet: View {
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text(currentItem.filename)
-                            .font(.system(.headline, design: .rounded, weight: .semibold))
+                            .font(.system(.headline, weight: .semibold))
                             .textSelection(.enabled)
 
                         VStack(alignment: .leading, spacing: 6) {

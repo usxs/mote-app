@@ -98,7 +98,7 @@ struct BindView: View {
             LogoMark(size: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: "Mote")
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .font(.system(.largeTitle, weight: .bold))
                 Text("bind.appSubtitle")
                     .font(.subheadline)
                     .foregroundStyle(AppTheme.textSecondary)
@@ -110,7 +110,7 @@ struct BindView: View {
     private var intro: some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(headlineKey)
-                .font(.system(.title2, design: .rounded, weight: .bold))
+                .font(.system(.title2, weight: .bold))
             Text(subtitleKey)
                 .font(.callout)
                 .foregroundStyle(AppTheme.textSecondary)
@@ -128,7 +128,7 @@ struct BindView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("bind.scanTitle")
-                            .font(.system(.headline, design: .rounded, weight: .semibold))
+                            .font(.system(.headline, weight: .semibold))
                         Text("bind.scanSubtitle")
                             .font(.footnote)
                             .foregroundStyle(AppTheme.textSecondary)
@@ -191,7 +191,7 @@ struct BindView: View {
                 .foregroundStyle(Theme.warning)
             VStack(alignment: .leading, spacing: 5) {
                 Text("bind.securityTitle")
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .font(.system(.subheadline, weight: .semibold))
                 Text("bind.securityWarning")
                     .font(.footnote)
                     .foregroundStyle(AppTheme.textSecondary)

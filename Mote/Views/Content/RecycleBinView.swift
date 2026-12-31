@@ -3,6 +3,7 @@ import SwiftUI
 struct RecycleBinView: View {
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var kind = ""
     @State private var query = ""
@@ -45,26 +46,35 @@ struct RecycleBinView: View {
                         }
                     }
 
-                    if isLoading && items.isEmpty {
-                        AdminLoadingCard()
-                    } else if items.isEmpty {
-                        AdminEmptyCard(
-                            icon: "trash.slash",
-                            title: "recycle.empty",
-                            message: "recycle.emptyHint"
-                        )
-                    } else {
-                        LazyVStack(spacing: 10) {
-                            ForEach(items) { item in
-                                recycleRow(item)
+                    Group {
+                        if isLoading && items.isEmpty {
+                            AdminLoadingCard()
+                                .moteTransition(.opacity, reduceMotion: reduceMotion)
+                        } else if items.isEmpty {
+                            AdminEmptyCard(
+                                icon: "trash.slash",
+                                title: "recycle.empty",
+                                message: "recycle.emptyHint"
+                            )
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
+                        } else {
+                            VStack(spacing: 10) {
+                                LazyVStack(spacing: 10) {
+                                    ForEach(items) { item in
+                                        recycleRow(item)
+                                    }
+                                }
+                                if page < totalPages {
+                                    AdminLoadMoreButton(isLoading: isLoadingMore) {
+                                        Task { await loadMore() }
+                                    }
+                                }
                             }
-                        }
-                        if page < totalPages {
-                            AdminLoadMoreButton(isLoading: isLoadingMore) {
-                                Task { await loadMore() }
-                            }
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
                         }
                     }
+                    .moteAnimation(MoteMotion.standard, value: isLoading, reduceMotion: reduceMotion)
+                    .moteAnimation(MoteMotion.standard, value: items.isEmpty, reduceMotion: reduceMotion)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
@@ -141,13 +151,17 @@ struct RecycleBinView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(AppTheme.textSecondary.opacity(0.68))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                        .moteTransition(.opacity, reduceMotion: reduceMotion)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.85, pressedOpacity: 0.6))
             }
         }
         .font(.subheadline)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+        .moteAnimation(MoteMotion.quick, value: query.isEmpty, reduceMotion: reduceMotion)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -178,7 +192,7 @@ struct RecycleBinView: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.title.isEmpty ? String(localized: "revisions.untitled") : item.title)
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .font(.system(.subheadline, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
                     HStack(spacing: 6) {

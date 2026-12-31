@@ -3,6 +3,7 @@ import SwiftUI
 struct PagesView: View {
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = PagesViewModel()
 
     @State private var editorTarget: PageEditorTarget?
@@ -16,6 +17,7 @@ struct PagesView: View {
                         AdminLoadingCard()
                             .padding(16)
                     }
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                 } else if model.pages.isEmpty {
                     ScrollView {
                         ContentUnavailableView {
@@ -25,6 +27,7 @@ struct PagesView: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: 360)
                     }
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                     .refreshable {
                         await model.reload(using: session.apiClient)
                     }
@@ -36,7 +39,7 @@ struct PagesView: View {
                             } label: {
                                 PageRow(page: page)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MotePressableButtonStyle(pressedScale: 0.985, pressedOpacity: 0.75))
                             .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
@@ -51,11 +54,14 @@ struct PagesView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                     .refreshable {
                         await model.reload(using: session.apiClient)
                     }
                 }
             }
+            .moteAnimation(MoteMotion.standard, value: model.isLoading, reduceMotion: reduceMotion)
+            .moteAnimation(MoteMotion.standard, value: model.pages.isEmpty, reduceMotion: reduceMotion)
             .background(Theme.groupedBackground)
             .navigationTitle("pages.title")
             .navigationBarTitleDisplayMode(.inline)
@@ -126,7 +132,7 @@ private struct PageRow: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(page.title)
-                    .font(.system(.headline, design: .rounded, weight: .semibold))
+                    .font(.system(.headline, weight: .semibold))
                     .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(2)
                 Spacer(minLength: 8)
@@ -157,6 +163,7 @@ private struct PageEditorView: View {
 
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model: PageEditorViewModel
 
     init(pageID: Int64?) {
@@ -170,10 +177,11 @@ private struct PageEditorView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if model.isLoading {
                         AdminLoadingCard()
+                            .moteTransition(.opacity, reduceMotion: reduceMotion)
                     } else {
                         VStack(alignment: .leading, spacing: 12) {
                             TextField("pages.field.title", text: $model.title, axis: .vertical)
-                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .font(.system(.title3, weight: .bold))
                                 .textInputAutocapitalization(.sentences)
                                 .lineLimit(1...4)
 
@@ -241,6 +249,7 @@ private struct PageEditorView: View {
                     }
                 }
                 .padding(16)
+                .moteAnimation(MoteMotion.standard, value: model.isLoading, reduceMotion: reduceMotion)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.groupedBackground)
@@ -258,12 +267,17 @@ private struct PageEditorView: View {
                             }
                         }
                     } label: {
-                        if model.isSaving {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Text("common.save")
+                        ZStack {
+                            if model.isSaving {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .moteTransition(.opacity, reduceMotion: reduceMotion)
+                            } else {
+                                Text("common.save")
+                                    .moteTransition(.opacity, reduceMotion: reduceMotion)
+                            }
                         }
+                        .moteAnimation(MoteMotion.quick, value: model.isSaving, reduceMotion: reduceMotion)
                     }
                     .disabled(model.isSaving || model.isLoading || model.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .fontWeight(.semibold)

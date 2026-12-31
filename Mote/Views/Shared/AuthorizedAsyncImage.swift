@@ -24,6 +24,7 @@ final class ImageMemoryCache {
 
 struct AuthorizedAsyncImage<Placeholder: View>: View {
     @EnvironmentObject private var session: SiteSessionStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let path: String?
     private let contentMode: ContentMode
@@ -53,6 +54,7 @@ struct AuthorizedAsyncImage<Placeholder: View>: View {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
             } else {
                 placeholder()
                     .overlay {
@@ -60,10 +62,13 @@ struct AuthorizedAsyncImage<Placeholder: View>: View {
                             ProgressView()
                                 .controlSize(.small)
                                 .tint(Theme.accent)
+                                .moteTransition(.opacity, reduceMotion: reduceMotion)
                         }
                     }
             }
         }
+        .moteAnimation(MoteMotion.quick, value: image != nil, reduceMotion: reduceMotion)
+        .moteAnimation(MoteMotion.quick, value: isLoading, reduceMotion: reduceMotion)
         .task(id: requestURL) {
             await load()
         }

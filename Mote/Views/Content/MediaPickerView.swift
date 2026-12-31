@@ -74,6 +74,7 @@ struct MediaPickerView: View {
 
     @EnvironmentObject private var session: SiteSessionStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = MediaPickerViewModel()
 
     private let columns = [
@@ -89,13 +90,16 @@ struct MediaPickerView: View {
                     ProgressView(String(localized: "media.loading"))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(AppTheme.background)
+                        .moteTransition(.opacity, reduceMotion: reduceMotion)
                 } else if model.items.isEmpty {
                     ContentUnavailableView(
                         String(localized: "media.empty"),
                         systemImage: "photo.on.rectangle",
                         description: Text(String(localized: "media.empty.description"))
                     )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(AppTheme.background)
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                 } else {
                     ScrollView {
                         LazyVGrid(columns: columns, spacing: 8) {
@@ -118,7 +122,7 @@ struct MediaPickerView: View {
                                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                         }
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(MotePressableButtonStyle(pressedScale: 0.96, pressedOpacity: 0.9))
                             }
                         }
                         .padding(16)
@@ -140,8 +144,11 @@ struct MediaPickerView: View {
                         }
                     }
                     .background(AppTheme.background)
+                    .moteTransition(.opacity, reduceMotion: reduceMotion)
                 }
             }
+            .moteAnimation(MoteMotion.standard, value: model.isLoading, reduceMotion: reduceMotion)
+            .moteAnimation(MoteMotion.standard, value: model.items.isEmpty, reduceMotion: reduceMotion)
             .searchable(text: $model.query, prompt: String(localized: "media.search.prompt"))
             .onSubmit(of: .search) {
                 Task {
