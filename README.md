@@ -22,7 +22,7 @@
 
 Mote 自托管博客的原生多端管理客户端。iOS / iPadOS 使用 SwiftUI，Android 使用 Jetpack Compose，两端共享同一套 Mote Admin API。网络请求仍由各自内置的 URLSession / HttpURLConnection 完成；Android 额外使用 Coil 加载需要鉴权的远端图片。
 
-**当前版本：0.4.0 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**当前版本：0.4.1 全平台 Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > 需要服务端支持 `POST /api/admin/mobile/bind`，并在后台「系统 → 移动端 App」中生成绑定二维码。
 
@@ -61,7 +61,7 @@ Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定�
 - **审核与友链（双端）**：底栏「审核」合并评论审核与友链审核，展示待审核总数角标（iOS 原生角标 / Android 同款红色角标）；支持评论通过 / 拒绝 / 删除与回复，友链通过 / 拒绝（可填拒绝原因）/ 删除 / 详情。
 - **媒体库（双端）**：上传、删除、分组管理与分组筛选、移动分组、批量选择 / 移动 / 删除、ALT 编辑，并支持复制链接与 Markdown。
 - **瞬间互动（双端）**：查看点赞数 / 评论数 / 待审数，展开评论并回复；站长回复显示认证徽章。
-- **深色与动效（双端）**：跟随系统或手动切换浅色 / 深色；Android 五项底栏使用液态玻璃材质，页面切换、卡片入场与按钮按压采用克制的原生动效。
+- **深色与动效（双端）**：跟随系统或手动切换浅色 / 深色；采用更克制的 Apple 风格浅色 / 深色配色与连续曲率圆角，页面切换、卡片入场与按钮按压使用更短时长、更小位移的原生动效，并支持系统「减弱动态效果」。
 - **关于与更新（双端）**：展示当前版本与 GitHub 最新 Release；发现新版本时 Android 可直接下载 APK，iOS 跳转 Release 页面。
 - **启动快照保护**：App 进入后台时覆盖为品牌奶油色，避免系统启动快照泄露旧页面或造成冷启动闪烁。
 
@@ -69,10 +69,10 @@ Android 与 iOS 使用同一套信息架构和视觉语言：扫码优先绑定�
 
 从 [Releases](https://github.com/usxs/mote-app/releases/latest) 下载：
 
-- `Mote-0.4.0-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
-- `Mote-Android-0.4.0.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
-- `Mote-0.4.0-source.zip`：双端源码快照。
-- `SHA256SUMS-0.4.0.txt`：校验和。
+- `Mote-0.4.1-unsigned.ipa`：iOS / iPadOS 通用包，**未签名**，需自行重签。
+- `Mote-Android-0.4.1.apk`：Android Beta，使用本地 debug key 签名，可直接侧载。
+- `Mote-0.4.1-source.zip`：双端源码快照。
+- `SHA256SUMS-0.4.1.txt`：校验和。
 
 #### iOS / iPadOS
 
@@ -169,6 +169,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 ### 版本
 
+- `0.4.1`：双端视觉与交互刷新，采用更克制的 Apple 风格浅色 / 深色配色、连续曲率圆角与统一的卡片 / 按钮 / 输入框 / 弹窗样式；缩短页面与控件动效时长、减小位移并支持系统「减弱动态效果」；补齐字体回退与深色模式对比度；同步版本号 0.4.1。
 - `0.4.0`：适配 Mote 1.0.6，移除专题功能与相关 API 调用，文章筛选改为分类；底栏「评论」升级为「审核」，合并评论审核与友链审核并展示待审核总数角标（iOS 原生角标 / Android 同款红色角标）；新增友链审核、媒体库分组 / 移动 / 批量删除 / ALT 编辑、文章与瞬间及页面回收站、文章与页面修订历史；瞬间支持置顶与隐藏；「更多」页补齐媒体库、回收站、页面与导航入口；「关于」页新增 GitHub 最新版本检测与下载入口；标题字体改用内置得意黑（Smiley Sans Oblique，OFL）。
 - `0.3.7`：瞬间图片改为应用内全屏灯箱：iOS 支持双击 / 捏合缩放、拖动和下滑关闭；Android 支持双击 / 捏合缩放与拖动，列表和详情页不再跳出独立预览页。
 - `0.3.6`：继续压缩 Android 顶栏图标按钮：可见圆从 30dp 缩到 26dp，图标 15–16dp，但外层保留 44dp 触控热区，点按范围不跟着缩小；Material `IconButton` 的固定布局留白改为只扩大点击区域，不再把可见按钮撑大。
@@ -197,7 +198,7 @@ Design/AppIcon/        AppIcon 概念、源文件与成品
 
 Native multi-platform admin clients for self-hosted [Mote](https://github.com/usxs/mote) blogs. iOS/iPadOS is built with SwiftUI; Android uses Jetpack Compose. Both share the Mote Admin API. Networking stays on URLSession / HttpURLConnection; Android additionally uses Coil for authenticated remote images.
 
-**Version 0.4.0 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
+**Version 0.4.1 Multi-platform Beta** · iOS 17.0+ · iPadOS 17.0+ · Android 8.0 (API 26)+ · Swift 6 / Kotlin 2.1
 
 > Requires a Mote server with `POST /api/admin/mobile/bind` and the “System → Mobile App” pairing entry.
 
@@ -225,17 +226,17 @@ The Android client mirrors the iOS information architecture and visual system: Q
 - **Review + friend links:** the Review tab combines comment moderation and friend-link review with a total pending badge (native iOS badge / matching red badge on Android); approve, reject (with optional reason), delete, and view details.
 - **Media library:** upload, delete, group management and filtering, move between groups, batch select/move/delete, ALT editing, and copy link/Markdown.
 - **About + updates:** shows the current version and the latest GitHub release; Android can download the APK directly while iOS opens the release page.
-- **Dark mode + motion:** system or manual light/dark appearance; Android uses a Liquid Glass five-tab bar with restrained page, card, and press animations.
+- **Dark mode + motion:** system or manual light/dark appearance; a calmer Apple-inspired light/dark palette and continuous squircle corners, with shorter, subtler page, card, and press animations that respect the system Reduce Motion setting.
 - **Snapshot privacy:** the app covers itself with the brand canvas when backgrounded, so launch snapshots never expose an old screen.
 
 ### Downloads
 
 From [Releases](https://github.com/usxs/mote-app/releases/latest):
 
-- `Mote-0.4.0-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
-- `Mote-Android-0.4.0.apk` — debug-signed Android beta for sideloading.
-- `Mote-0.4.0-source.zip` — source snapshot for both clients.
-- `SHA256SUMS-0.4.0.txt` — checksums.
+- `Mote-0.4.1-unsigned.ipa` — universal iOS/iPadOS build, unsigned; re-sign before installing.
+- `Mote-Android-0.4.1.apk` — debug-signed Android beta for sideloading.
+- `Mote-0.4.1-source.zip` — source snapshot for both clients.
+- `SHA256SUMS-0.4.1.txt` — checksums.
 
 ### Build
 
@@ -262,6 +263,7 @@ Android requires JDK 17 and Android SDK 36.
 
 ### Changelog
 
+- `0.4.1` — Visual and interaction refresh on both clients: a calmer Apple-inspired light/dark palette, continuous squircle corners and unified card/button/input/dialog styling; shorter, smaller-travel animations with Reduce Motion support; completed font fallbacks and dark-mode contrast; version synced to 0.4.1.
 - `0.4.0` — Adapted for Mote 1.0.6: removed the topics feature and its API calls, switched post filtering to categories; renamed the Comments tab to Review, merging comment moderation and friend-link review with a total pending badge (native iOS badge / matching red badge on Android); added friend-link review, media groups / move / batch delete / ALT editing, recycle bins for posts, moments, and pages, and revision history for posts and pages; moments now support pinning and hiding; More now includes Media, Recycle Bin, Pages, and Navigation; About checks the latest GitHub release and offers a download entry; headings now use bundled Smiley Sans Oblique (OFL).
 - `0.3.7` — Moment images now open in an in-app full-screen lightbox. iOS adds double-tap/pinch zoom, panning, and swipe-down dismiss; Android adds double-tap/pinch zoom and panning from both the list and detail screens instead of a separate preview page.
 - `0.3.6` — Further shrank the Android top-bar icon buttons to a 26dp visible circle with 15–16dp glyphs, while keeping a 44dp touch target. The fixed Material `IconButton` layout padding no longer inflates the visible button.
